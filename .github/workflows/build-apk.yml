@@ -1,0 +1,75 @@
+# DROPLO EARN — প্রতিটা push-এ APK বানায়
+# APK পাবেন: GitHub → Actions → সর্বশেষ run → নিচে Artifacts
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Android প্রজেক্ট তৈরি (না থাকলে) — lib/ আর pubspec.yaml অক্ষত রেখে
+        run: |
+          if [ ! -d android ]; then
+            mkdir -p /tmp/keep
+            cp pubspec.yaml /tmp/keep/pubspec.yaml
+            cp -r lib /tmp/keep/lib
+            flutter create --platforms=android --org com.droplomart --project-name droplo_earn .
+            # flutter create যা-ই করুক, আমাদের ফাইল ফেরত
+            cp /tmp/keep/pubspec.yaml pubspec.yaml
+            rm -rf lib
+            cp -r /tmp/keep/lib lib
+            rm -rf test
+          fi
+
+      - name: AndroidManifest ঠিক করা (INTERNET permission + অ্যাপের নাম)
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$M" || \
+            sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' "$M"
+          sed -i 's#android:label="[^"]*"#android:label="DROPLO EARN"#' "$M"
+          echo "---- যাচাই ----"
+          grep -n 'INTERNET\|android:label' "$M"
+
+      - name: Packages
+        run: flutter pub get
+
+      - name: APK বিল্ড
+        run: |
+          flutter build apk --release --split-per-abi \
+            --build-number=${{ github.run_number }} \
+            --dart-define=BUILD_NUMBER=${{ github.run_number }}
+
+      - name: APK আপলোড
+        uses: actions/upload-artifact@v4
+        with:
+          name: droplo-earn-build-${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 14
