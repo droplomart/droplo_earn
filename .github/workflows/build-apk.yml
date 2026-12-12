@@ -60,6 +60,8 @@ jobs:
           # AdMob APPLICATION_ID meta-data (idempotent)
           grep -q 'com.google.android.gms.ads.APPLICATION_ID' "$M" || \
             sed -i 's#</application>#        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-8921538551293595~4738658377"/>\n    </application>#' "$M"
+          grep -q 'com.google.android.gms.permission.AD_ID' "$M" || \
+            sed -i 's#<application#<uses-permission android:name="com.google.android.gms.permission.AD_ID"/>\n    <application#' "$M"
           echo "---- যাচাই ----"
           grep -n 'INTERNET\|android:label\|APPLICATION_ID' "$M"
 
