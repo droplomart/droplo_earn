@@ -7,14 +7,14 @@ import '../config.dart';
 import '../store.dart';
 import '../theme.dart';
 
-/// প্রোফাইল ট্যাব — শুধু যা সত্যিই কাজ করে
+/// Profile tab — only things that actually work
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
   Future<void> _openUrl(BuildContext context, String url, String what) async {
     final u = url.trim();
     if (u.isEmpty) {
-      showSnack(context, '$what শীঘ্রই আসছে।');
+      showSnack(context, '$what is coming soon.');
       return;
     }
     final uri = Uri.tryParse(u);
@@ -26,7 +26,7 @@ class ProfileScreen extends StatelessWidget {
         ok = false;
       }
     }
-    if (!ok && context.mounted) showSnack(context, 'লিংকটি খোলা যায়নি।', error: true);
+    if (!ok && context.mounted) showSnack(context, 'Could not open the link.', error: true);
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -36,20 +36,20 @@ class ProfileScreen extends StatelessWidget {
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20), side: const BorderSide(color: AppColors.line)),
-        title: const Text('লগআউট করবেন?', style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800)),
-        content: const Text('আপনার কয়েন আর টাকা একাউন্টে নিরাপদ থাকবে। আবার লগইন করলেই সব দেখতে পাবেন।',
+        title: const Text('Log out?', style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800)),
+        content: const Text('Your coins and cash stay safe in your account. Sign in again to see everything.',
             style: TextStyle(color: AppColors.muted, height: 1.5)),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('না')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('No')),
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('লগআউট', style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w800)),
+            child: const Text('Log out', style: TextStyle(color: AppColors.red, fontWeight: FontWeight.w800)),
           ),
         ],
       ),
     );
     if (yes == true) {
-      await Api.I.logout(); // লগইন স্ক্রিনে যাওয়া main.dart নিজেই করবে
+      await Api.I.logout(); // main.dart handles going to the login screen
     }
   }
 
@@ -73,7 +73,7 @@ class ProfileScreen extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                const Text('প্রোফাইল', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.text)),
+                const Text('Profile', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.text)),
                 const SizedBox(height: 14),
 
                 AppCard(
@@ -105,7 +105,7 @@ class ProfileScreen extends StatelessWidget {
                             if ((u.email ?? '').isNotEmpty)
                               Text(u.email!, style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                             const SizedBox(height: 4),
-                            Text('সদস্য নম্বর #${u.id}', style: const TextStyle(color: AppColors.teal, fontSize: 12.5)),
+                            Text('Member #${u.id} · ${u.countryCode}', style: const TextStyle(color: AppColors.teal, fontSize: 12.5)),
                           ],
                         ),
                       ),
@@ -120,27 +120,27 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       _Tile(
                         icon: Icons.card_giftcard_rounded,
-                        title: 'রেফার কোড',
+                        title: 'Referral code',
                         trailing: Text(u.referCode,
                             style: const TextStyle(
                                 color: AppColors.cyan, fontWeight: FontWeight.w900, letterSpacing: 2)),
                         onTap: () async {
                           await Clipboard.setData(ClipboardData(text: u.referCode));
-                          if (context.mounted) showSnack(context, 'রেফার কোড কপি হয়েছে');
+                          if (context.mounted) showSnack(context, 'Referral code copied');
                         },
                       ),
                       const Divider(height: 1, color: AppColors.line),
                       _Tile(
                         icon: Icons.toll_rounded,
-                        title: 'কয়েন',
+                        title: 'Coins',
                         trailing: Text(fmtInt(d.wallet.coins),
                             style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w800)),
                       ),
                       const Divider(height: 1, color: AppColors.line),
                       _Tile(
                         icon: Icons.group_rounded,
-                        title: 'মোট রেফারেল',
-                        trailing: Text('${fmtInt(d.referralCount)} জন',
+                        title: 'Total referrals',
+                        trailing: Text(fmtInt(d.referralCount),
                             style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w800)),
                       ),
                     ],
@@ -150,7 +150,7 @@ class ProfileScreen extends StatelessWidget {
 
                 const Padding(
                   padding: EdgeInsets.only(left: 4, bottom: 8),
-                  child: Text('সাহায্য ও তথ্য', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+                  child: Text('Help & info', style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
                 ),
                 AppCard(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -158,21 +158,21 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       _Tile(
                         icon: Icons.support_agent_rounded,
-                        title: 'সাপোর্ট (Telegram)',
-                        subtitle: s.supportTelegram.isEmpty ? 'শীঘ্রই আসছে' : 'সমস্যা হলে আমাদের লিখুন',
-                        onTap: () => _openUrl(context, s.supportTelegram, 'সাপোর্ট'),
+                        title: 'Support (Telegram)',
+                        subtitle: s.supportTelegram.isEmpty ? 'Coming soon' : 'Message us if you have a problem',
+                        onTap: () => _openUrl(context, s.supportTelegram, 'Support'),
                       ),
                       const Divider(height: 1, color: AppColors.line),
                       _Tile(
                         icon: Icons.privacy_tip_rounded,
-                        title: 'প্রাইভেসি পলিসি',
-                        subtitle: s.privacyUrl.isEmpty ? 'শীঘ্রই আসছে' : null,
-                        onTap: () => _openUrl(context, s.privacyUrl, 'প্রাইভেসি পলিসি'),
+                        title: 'Privacy Policy',
+                        subtitle: s.privacyUrl.isEmpty ? 'Coming soon' : null,
+                        onTap: () => _openUrl(context, s.privacyUrl, 'Privacy Policy'),
                       ),
                       const Divider(height: 1, color: AppColors.line),
                       _Tile(
                         icon: Icons.info_outline_rounded,
-                        title: 'অ্যাপ ভার্সন',
+                        title: 'App version',
                         trailing: Text('${AppConfig.versionName} (${AppConfig.buildNumber})',
                             style: const TextStyle(color: AppColors.muted)),
                       ),
@@ -180,8 +180,8 @@ class ProfileScreen extends StatelessWidget {
                         const Divider(height: 1, color: AppColors.line),
                         const _Tile(
                           icon: Icons.system_update_rounded,
-                          title: 'নতুন ভার্সন এসেছে',
-                          subtitle: 'সাপোর্ট থেকে নতুন APK নিন',
+                          title: 'New version available',
+                          subtitle: 'Get the new APK from support',
                           iconColor: AppColors.amber,
                         ),
                       ],
@@ -198,7 +198,7 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   onPressed: () => _confirmLogout(context),
                   icon: const Icon(Icons.logout_rounded),
-                  label: const Text('লগআউট', style: TextStyle(fontWeight: FontWeight.w800)),
+                  label: const Text('Log out', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ],
             ),

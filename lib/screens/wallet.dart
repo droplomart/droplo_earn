@@ -2,17 +2,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../money.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'convert.dart';
 import 'home.dart';
 import 'withdraw.dart';
 
-/// ওয়ালেট ট্যাব — ব্যালেন্স, কনভার্ট/উইথড্র, উইথড্র ইতিহাস, লেনদেনের তালিকা
+/// Wallet tab — balances, convert/withdraw, withdrawal history, transactions
 class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key, required this.reload});
 
-  /// ট্যাবে ফিরলে main.dart এটা বাড়ায় → তথ্য রিফ্রেশ
+  /// main.dart bumps this when returning to the tab -> refresh data
   final ValueListenable<int> reload;
 
   @override
@@ -22,11 +23,11 @@ class WalletScreen extends StatefulWidget {
 class _WalletScreenState extends State<WalletScreen> {
   final DashboardStore store = DashboardStore.I;
 
-  WalletPage? _first;          // প্রথম পেজ (ব্যালেন্স + উইথড্র তালিকা এখান থেকে)
+  WalletPage? _first;          // first page (balances + withdrawal list come from here)
   final List<Txn> _items = [];
   int _page = 1;
   int _totalPages = 1;
-  String? _type;               // null = সব, 'coin', 'cash'
+  String? _type;               // null = all, 'coin', 'cash'
   bool _loading = false;
   bool _loadingMore = false;
   String? _error;
@@ -51,7 +52,7 @@ class _WalletScreenState extends State<WalletScreen> {
     store.refreshIfStale();
   }
 
-  /// প্রথম পেজ থেকে নতুন করে
+  /// Reload from the first page
   Future<void> _load() async {
     if (_loading) return;
     setState(() {
@@ -124,7 +125,7 @@ class _WalletScreenState extends State<WalletScreen> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     ErrorBox(_error!),
                     const SizedBox(height: 16),
-                    SizedBox(width: 200, child: AppButton(label: 'আবার চেষ্টা', onPressed: _load)),
+                    SizedBox(width: 200, child: AppButton(label: 'Try again', onPressed: _load)),
                   ]),
                 ),
               );
@@ -134,7 +135,7 @@ class _WalletScreenState extends State<WalletScreen> {
 
           final w = first.wallet;
           final s = store.data?.settings;
-          final convertOn = s?.convertEnabled ?? false;
+          final convertOn = s?.convertEnabled ?? true; // conversion is on by default
           final withdrawOn = (s?.withdrawEnabled ?? false) && (s?.withdrawMethods.isNotEmpty ?? false);
 
           return RefreshIndicator(
@@ -147,7 +148,7 @@ class _WalletScreenState extends State<WalletScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                const Text('ওয়ালেট', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.text)),
+                const Text('Wallet', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.text)),
                 const SizedBox(height: 14),
 
                 _BalanceSummary(wallet: w),
@@ -157,18 +158,18 @@ class _WalletScreenState extends State<WalletScreen> {
                   children: [
                     Expanded(
                       child: AppButton(
-                        label: convertOn ? 'কয়েন → টাকা' : 'শীঘ্রই আসছে',
+                        label: convertOn ? 'Coins \u2192 USD' : 'Coming soon',
                         icon: Icons.swap_horiz_rounded,
                         height: 50,
                         onPressed: convertOn && s != null
                             ? () => _open(ConvertScreen(wallet: w, settings: s!))
-                            : () => showSnack(context, 'কয়েন থেকে টাকায় বদলানো শীঘ্রই চালু হবে।'),
+                            : () => showSnack(context, s == null ? 'Please wait for your data to load.' : 'Converting coins to USD is coming soon.'),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: AppButton.money(
-                        label: withdrawOn ? 'উইথড্র' : 'উইথড্র বন্ধ',
+                        label: withdrawOn ? 'Withdraw' : 'Withdrawals closed',
                         icon: Icons.account_balance_wallet_rounded,
                         height: 50,
                         onPressed: withdrawOn && s != null ? () => _open(WithdrawScreen(wallet: w, settings: s!)) : null,
@@ -181,7 +182,7 @@ class _WalletScreenState extends State<WalletScreen> {
 
                 if (first.withdrawals.isNotEmpty) ...[
                   const SizedBox(height: 22),
-                  const Text('উইথড্র অনুরোধ',
+                  const Text('Withdrawal requests',
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.text)),
                   const SizedBox(height: 10),
                   for (final wd in first.withdrawals) ...[
@@ -193,14 +194,14 @@ class _WalletScreenState extends State<WalletScreen> {
                 Row(
                   children: [
                     const Expanded(
-                      child: Text('লেনদেন',
+                      child: Text('Transactions',
                           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.text)),
                     ),
-                    _FilterChip(label: 'সব', on: _type == null, onTap: () => _setFilter(null)),
+                    _FilterChip(label: 'All', on: _type == null, onTap: () => _setFilter(null)),
                     const SizedBox(width: 6),
-                    _FilterChip(label: 'কয়েন', on: _type == 'coin', onTap: () => _setFilter('coin')),
+                    _FilterChip(label: 'Coins', on: _type == 'coin', onTap: () => _setFilter('coin')),
                     const SizedBox(width: 6),
-                    _FilterChip(label: 'টাকা', on: _type == 'cash', onTap: () => _setFilter('cash')),
+                    _FilterChip(label: 'Cash', on: _type == 'cash', onTap: () => _setFilter('cash')),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -210,7 +211,7 @@ class _WalletScreenState extends State<WalletScreen> {
                     child: Center(child: CircularProgressIndicator(color: AppColors.cyan)),
                   )
                 else if (_items.isEmpty)
-                  const AppCard(child: Text('এখনো কোনো লেনদেন নেই।', style: TextStyle(color: AppColors.muted)))
+                  const AppCard(child: Text('No transactions yet.', style: TextStyle(color: AppColors.muted)))
                 else
                   AppCard(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -237,7 +238,7 @@ class _WalletScreenState extends State<WalletScreen> {
                       onPressed: _loadingMore ? null : _loadMore,
                       child: _loadingMore
                           ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Text('আরো দেখুন (পেজ ${_page + 1}/$_totalPages)'),
+                          : Text('Show more (page ${_page + 1}/$_totalPages)'),
                     ),
                   ),
                 ],
@@ -271,7 +272,7 @@ class _BalanceSummary extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('কয়েন', style: TextStyle(color: AppColors.muted)),
+                    const Text('Coins', style: TextStyle(color: AppColors.muted)),
                     const SizedBox(height: 4),
                     Row(children: [
                       const CoinIcon(size: 24),
@@ -294,12 +295,12 @@ class _BalanceSummary extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('তোলা যাবে', style: TextStyle(color: AppColors.muted)),
+                    const Text('Available to withdraw', style: TextStyle(color: AppColors.muted)),
                     const SizedBox(height: 4),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: Text('৳${wallet.cashAvailable}',
+                      child: Text(formatUsdString(wallet.cashAvailable),
                           style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: AppColors.green)),
                     ),
                   ],
@@ -312,8 +313,8 @@ class _BalanceSummary extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: _mini('প্রক্রিয়াধীন', '৳${wallet.cashHeld}', AppColors.amber)),
-              Expanded(child: _mini('মোট পেয়েছেন', '৳${wallet.cashPaid}', AppColors.teal)),
+              Expanded(child: _mini('Pending', formatUsdString(wallet.cashHeld), AppColors.amber)),
+              Expanded(child: _mini('Total received', formatUsdString(wallet.cashPaid), AppColors.teal)),
             ],
           ),
         ],
@@ -358,22 +359,22 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
-/// একটা উইথড্র অনুরোধের কার্ড
+/// One withdrawal request card
 class WithdrawalCard extends StatelessWidget {
   const WithdrawalCard({super.key, required this.w});
   final Withdrawal w;
-  static const _methodName = {'bkash': 'bKash', 'nagad': 'Nagad', 'rocket': 'Rocket'};
+  static const _methodName = {'paypal': 'PayPal', 'binance': 'Binance (USDT)', 'bitcoin': 'Bitcoin'};
 
   ({String label, Color color}) get _status {
     switch (w.status) {
       case 'pending':
-        return (label: 'অপেক্ষমাণ', color: AppColors.amber);
+        return (label: 'Pending', color: AppColors.amber);
       case 'approved':
-        return (label: 'অনুমোদিত — পাঠানো হচ্ছে', color: AppColors.cyan);
+        return (label: 'Approved — sending', color: AppColors.cyan);
       case 'paid':
-        return (label: 'পাঠানো হয়েছে ✓', color: AppColors.green);
+        return (label: 'Sent ✓', color: AppColors.green);
       case 'rejected':
-        return (label: 'বাতিল', color: AppColors.red);
+        return (label: 'Cancelled', color: AppColors.red);
       default:
         return (label: w.status, color: AppColors.muted);
     }
@@ -389,7 +390,7 @@ class WithdrawalCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('৳${w.amount}',
+              Text(formatUsdString(w.amount),
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppColors.text)),
               const SizedBox(width: 8),
               Expanded(
@@ -410,7 +411,7 @@ class WithdrawalCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            w.fee != '0.00' ? 'ফি ৳${w.fee} · পাবেন ৳${w.netAmount} · ${fmtDate(w.createdAt)}' : fmtDate(w.createdAt),
+            w.fee != '0.00' ? 'Fee ${formatUsdString(w.fee)} · You get ${formatUsdString(w.netAmount)} · ${fmtDate(w.createdAt)}' : fmtDate(w.createdAt),
             style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
           ),
           if (w.status == 'paid' && (w.payoutTxnId ?? '').isNotEmpty) ...[
@@ -420,7 +421,7 @@ class WithdrawalCard extends StatelessWidget {
           ],
           if (w.status == 'rejected' && (w.reason ?? '').isNotEmpty) ...[
             const SizedBox(height: 6),
-            Text('কারণ: ${w.reason} — টাকা আপনার ব্যালেন্সে ফেরত গেছে।',
+            Text('Reason: ${w.reason} — the money was returned to your balance.',
                 style: const TextStyle(color: AppColors.red, fontSize: 13)),
           ],
         ],

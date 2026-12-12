@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../store.dart';
 import '../theme.dart';
 
-/// ইনভাইট ট্যাব — রেফার কোড, কপি, বোনাস, পরিসংখ্যান
+/// Invite tab — referral code, copy, bonuses, stats
 class InviteScreen extends StatelessWidget {
   const InviteScreen({super.key});
 
@@ -26,13 +26,13 @@ class InviteScreen extends StatelessWidget {
           final s = d.settings;
           final code = d.user.referCode;
           final shareText = StringBuffer()
-            ..writeln('${s.appName}-এ যোগ দিন — ছোট টাস্ক করে কয়েন আয় করুন, bKash/Nagad-এ টাকা তুলুন!')
+            ..writeln('Join ${s.appName} — earn coins with small tasks and withdraw to PayPal, Binance or Bitcoin!')
             ..writeln()
-            ..write('রেজিস্ট্রেশনের সময় আমার রেফার কোড দিন: $code');
+            ..write('Use my referral code when you register: $code');
           if (s.referredBonus > 0) {
             shareText
               ..writeln()
-              ..write('কোড দিয়ে জয়েন করে ${fmtInt(s.referralUnlockCoins)} কয়েন আয় করলে আপনি পাবেন ${fmtInt(s.referredBonus)} কয়েন বোনাস।');
+              ..write('Join with the code and earn ${fmtInt(s.referralUnlockCoins)} coins to get a ${fmtInt(s.referredBonus)} coin bonus.');
           }
 
           return RefreshIndicator(
@@ -43,17 +43,17 @@ class InviteScreen extends StatelessWidget {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
-                const Text('বন্ধুদের ইনভাইট করুন',
+                const Text('Invite your friends',
                     style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.text)),
                 const SizedBox(height: 14),
 
-                // কোড কার্ড
+                // Code card
                 AppCard(
                   gradient: AppColors.banner,
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     children: [
-                      const Text('আপনার রেফার কোড', style: TextStyle(color: Colors.white70)),
+                      const Text('Your referral code', style: TextStyle(color: Colors.white70)),
                       const SizedBox(height: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
@@ -74,17 +74,17 @@ class InviteScreen extends StatelessWidget {
                           Expanded(
                             child: _WhiteButton(
                               icon: Icons.copy_rounded,
-                              label: 'কোড কপি',
-                              onTap: () => _copy(context, code, 'রেফার কোড কপি হয়েছে'),
+                              label: 'Copy code',
+                              onTap: () => _copy(context, code, 'Referral code copied'),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: _WhiteButton(
                               icon: Icons.forward_to_inbox_rounded,
-                              label: 'বার্তা কপি',
+                              label: 'Copy message',
                               onTap: () => _copy(context, shareText.toString(),
-                                  'বার্তা কপি হয়েছে — WhatsApp/Messenger-এ পেস্ট করে পাঠান'),
+                                  'Message copied — paste it into WhatsApp/Messenger to send'),
                             ),
                           ),
                         ],
@@ -93,23 +93,23 @@ class InviteScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 14),
-                // বোনাস দুই দিক
+                // Bonuses for both sides
                 Row(
                   children: [
                     Expanded(
                       child: _BonusBox(
-                        title: 'আপনি পাবেন',
+                        title: 'You get',
                         coins: s.referralBonus,
-                        note: 'বন্ধু ${fmtInt(s.referralUnlockCoins)} কয়েন আয় করলে',
+                        note: 'when your friend earns ${fmtInt(s.referralUnlockCoins)} coins',
                         color: AppColors.cyan,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: _BonusBox(
-                        title: 'বন্ধু পাবে',
+                        title: 'Your friend gets',
                         coins: s.referredBonus,
-                        note: '${fmtInt(s.referralUnlockCoins)} কয়েন আয় করলে',
+                        note: 'after earning ${fmtInt(s.referralUnlockCoins)} coins',
                         color: AppColors.purple,
                       ),
                     ),
@@ -117,51 +117,51 @@ class InviteScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
 
-                // পরিসংখ্যান
+                // Stats
                 AppCard(
                   child: Row(
                     children: [
-                      Expanded(child: _stat('মোট রেফারেল', '${fmtInt(d.referralCount)} জন', AppColors.text)),
+                      Expanded(child: _stat('Total referrals', fmtInt(d.referralCount), AppColors.text)),
                       Container(width: 1, height: 40, color: AppColors.line),
-                      Expanded(child: _stat('রেফারেল থেকে আয়', '${fmtInt(d.referralCoins)} কয়েন', AppColors.amber)),
+                      Expanded(child: _stat('Earned from referrals', '${fmtInt(d.referralCoins)} coins', AppColors.amber)),
                     ],
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                const Text('কীভাবে কাজ করে',
+                const Text('How it works',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.text)),
                 const SizedBox(height: 10),
-                const _Step(n: '১', title: 'কোড শেয়ার করুন', text: 'উপরের বার্তাটা কপি করে বন্ধুকে পাঠান।'),
-                const _Step(n: '২', title: 'বন্ধু একাউন্ট খুলবে', text: 'রেজিস্ট্রেশনের সময় "রেফার কোড" ঘরে আপনার কোড দেবে।'),
+                const _Step(n: '1', title: 'Share your code', text: 'Copy the message above and send it to a friend.'),
+                const _Step(n: '2', title: 'Your friend registers', text: 'They enter your code in the "Referral code" field when signing up.'),
                 _Step(
-                  n: '৩',
-                  title: 'বন্ধু কাজ করবে',
-                  text: 'বন্ধু টাস্ক/চেক-ইন/স্পিন করে মোট ${fmtInt(s.referralUnlockCoins)} কয়েন আয় করলেই শর্ত পূরণ হবে।',
+                  n: '3',
+                  title: 'Your friend earns',
+                  text: 'Once your friend earns ${fmtInt(s.referralUnlockCoins)} coins in total from tasks, check-ins or spins, the condition is met.',
                 ),
                 _Step(
-                  n: '৪',
-                  title: 'দুজনেই বোনাস',
-                  text: 'শর্ত পূরণের সাথে সাথে আপনার আর বন্ধুর ওয়ালেটে কয়েন যোগ হবে'
-                      '${s.referralBonus > 0 ? ' (আপনি ${fmtInt(s.referralBonus)}, বন্ধু ${fmtInt(s.referredBonus)})' : ''}।',
+                  n: '4',
+                  title: 'You both get a bonus',
+                  text: 'As soon as the condition is met, coins are added to both wallets'
+                      '${s.referralBonus > 0 ? ' (you ${fmtInt(s.referralBonus)}, your friend ${fmtInt(s.referredBonus)})' : ''}.',
                 ),
                 if (d.referralPending > 0) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '${fmtInt(d.referralPending)} জন বন্ধু শর্ত পূরণের পথে আছে — পূরণ হলেই বোনাস পাবেন।',
+                    '${fmtInt(d.referralPending)} friend(s) are on their way to meeting the condition — you will get the bonus once they do.',
                     style: const TextStyle(color: AppColors.amber, fontSize: 13, height: 1.5),
                   ),
                 ],
                 if (d.myReferralPending) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'আপনার নিজের রেফারেল বোনাস বাকি: ${fmtInt(d.myReferralEarned)}/${fmtInt(s.referralUnlockCoins)} কয়েন আয় হয়েছে।',
+                    'Your own referral bonus is pending: you have earned ${fmtInt(d.myReferralEarned)}/${fmtInt(s.referralUnlockCoins)} coins.',
                     style: const TextStyle(color: AppColors.cyan, fontSize: 13, height: 1.5),
                   ),
                 ],
                 const SizedBox(height: 8),
                 const Text(
-                  'নিজের অন্য একাউন্ট বা একই ফোনে খোলা একাউন্টে রেফার বোনাস দেওয়া হয় না।',
+                  'No referral bonus is paid for your own extra accounts or accounts opened on the same phone.',
                   style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.5),
                 ),
               ],

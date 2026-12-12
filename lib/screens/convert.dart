@@ -6,7 +6,7 @@ import '../money.dart';
 import '../store.dart';
 import '../theme.dart';
 
-/// কয়েন → টাকা। সফল হলে Navigator.pop(true)
+/// Coins -> USD. On success, Navigator.pop(true)
 class ConvertScreen extends StatefulWidget {
   const ConvertScreen({super.key, required this.wallet, required this.settings});
   final Wallet wallet;
@@ -21,7 +21,7 @@ class _ConvertScreenState extends State<ConvertScreen> {
   bool _busy = false;
   String? _error;
 
-  /// নেটওয়ার্ক ফেইলে একই key আবার যায় (দুইবার কাটা হবে না)। সংখ্যা বদলালে key বাতিল।
+  /// On network failure the same key is resent (no double deduction). Changing the amount cancels the key.
   String? _pendingKey;
 
   @override
@@ -44,10 +44,10 @@ class _ConvertScreenState extends State<ConvertScreen> {
   String? _validate() {
     final s = widget.settings;
     final c = _input;
-    if (c == null || c <= 0) return 'কত কয়েন বদলাবেন লিখুন।';
-    if (c < s.minConvertCoins) return 'কমপক্ষে ${fmtInt(s.minConvertCoins)} কয়েন বদলাতে হবে।';
-    if (c > widget.wallet.coins) return 'আপনার আছে ${fmtInt(widget.wallet.coins)} কয়েন।';
-    if (coinsToPaisa(c, s.coinsPerTaka) <= 0) return 'এত কম কয়েনে ১ পয়সাও হয় না।';
+    if (c == null || c <= 0) return 'Enter how many coins to convert.';
+    if (c < s.minConvertCoins) return 'Convert at least ${fmtInt(s.minConvertCoins)} coins.';
+    if (c > widget.wallet.coins) return 'You have ${fmtInt(widget.wallet.coins)} coins.';
+    if (coinsToCents(c, s.coinsPerUsdConvert) <= 0) return 'That is too few coins to make even 1 cent.';
     return null;
   }
 
@@ -68,15 +68,15 @@ class _ConvertScreenState extends State<ConvertScreen> {
       final r = await Api.I.convert(coins: _input!, requestKey: _pendingKey!);
       _pendingKey = null;
       if (!mounted) return;
-      showSnack(context, (r['message'] ?? 'কয়েন বদলানো হয়েছে।').toString());
+      showSnack(context, (r['message'] ?? 'Coins converted.').toString());
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
       final retry = e.isNetwork || e.status >= 500;
       if (!retry) _pendingKey = null;
-      setState(() => _error = retry ? '${e.message}\nআবার চাপলে একই অনুরোধ যাবে — দুইবার কাটা হবে না।' : e.message);
+      setState(() => _error = retry ? '${e.message}\nTap again to resend the same request — it will not be deducted twice.' : e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।');
+      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -86,8 +86,8 @@ class _ConvertScreenState extends State<ConvertScreen> {
   Widget build(BuildContext context) {
     final s = widget.settings;
     final c = _input;
-    final paisa = (c != null && c > 0) ? coinsToPaisa(c, s.coinsPerTaka) : 0;
-    final used = paisa > 0 ? coinsUsedFor(paisa, s.coinsPerTaka) : 0;
+    final cents = (c != null && c > 0) ? coinsToCents(c, s.coinsPerUsdConvert) : 0;
+    final used = cents > 0 ? coinsUsedFor(cents, s.coinsPerUsdConvert) : 0;
 
     return PopScope(
       canPop: !_busy,
@@ -96,7 +96,7 @@ class _ConvertScreenState extends State<ConvertScreen> {
           backgroundColor: AppColors.bg,
           foregroundColor: AppColors.text,
           elevation: 0,
-          title: const Text('কয়েন → টাকা', style: TextStyle(fontWeight: FontWeight.w800)),
+          title: const Text('Coins \u2192 USD', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -107,7 +107,7 @@ class _ConvertScreenState extends State<ConvertScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('আপনার কয়েন', style: TextStyle(color: AppColors.muted)),
+                  const Text('Your coins', style: TextStyle(color: AppColors.muted)),
                   const SizedBox(height: 4),
                   Row(children: [
                     const CoinIcon(size: 30),
@@ -117,7 +117,7 @@ class _ConvertScreenState extends State<ConvertScreen> {
                   ]),
                   const SizedBox(height: 8),
                   Text(
-                    'রেট: ${fmtInt(s.coinsPerTaka)} কয়েন = ৳১ · সর্বনিম্ন ${fmtInt(s.minConvertCoins)} কয়েন',
+                    'Rate: ${fmtInt(s.coinsPerUsdConvert)} coins = \$1.00 · Minimum ${fmtInt(s.minConvertCoins)} coins',
                     style: const TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                 ],
@@ -132,8 +132,8 @@ class _ConvertScreenState extends State<ConvertScreen> {
               onChanged: (_) => _changed(),
               style: const TextStyle(color: AppColors.text, fontSize: 18, fontWeight: FontWeight.w700),
               decoration: appInput(
-                label: 'কত কয়েন বদলাবেন',
-                hint: 'কমপক্ষে ${s.minConvertCoins}',
+                label: 'Coins to convert',
+                hint: 'At least ${fmtInt(s.minConvertCoins)}',
                 icon: Icons.toll_rounded,
                 suffix: TextButton(
                   onPressed: _busy
@@ -142,7 +142,7 @@ class _ConvertScreenState extends State<ConvertScreen> {
                           _coins.text = widget.wallet.coins.toString();
                           _changed();
                         },
-                  child: const Text('সব'),
+                  child: const Text('All'),
                 ),
               ),
             ),
@@ -158,29 +158,29 @@ class _ConvertScreenState extends State<ConvertScreen> {
                 children: [
                   const Icon(Icons.arrow_downward_rounded, color: AppColors.green),
                   const SizedBox(width: 10),
-                  const Text('আপনি পাবেন', style: TextStyle(color: AppColors.muted)),
+                  const Text('You will get', style: TextStyle(color: AppColors.muted)),
                   const Spacer(),
-                  Text('৳${paisaToStr(paisa)}',
+                  Text(formatUsd(cents),
                       style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.green)),
                 ],
               ),
             ),
-            if (c != null && paisa > 0 && used < c) ...[
+            if (c != null && cents > 0 && used < c) ...[
               const SizedBox(height: 8),
-              Text('কাটা হবে ${fmtInt(used)} কয়েন — বাকি ${fmtInt(c - used)} কয়েন ১ পয়সার কম, তাই ওয়ালেটেই থাকবে।',
+              Text('${fmtInt(used)} coins will be deducted — the remaining ${fmtInt(c - used)} coins are worth less than 1 cent, so they stay in your wallet.',
                   style: const TextStyle(color: AppColors.muted, fontSize: 12.5)),
             ],
             const SizedBox(height: 16),
             if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 14)],
             AppButton(
-              label: _pendingKey != null && !_busy ? 'আবার চেষ্টা করুন' : 'বদলান',
+              label: _pendingKey != null && !_busy ? 'Try again' : 'Convert',
               icon: Icons.swap_horiz_rounded,
               loading: _busy,
               onPressed: _submit,
             ),
             const SizedBox(height: 12),
             const Text(
-              'বদলানো টাকা সাথে সাথে "তোলা যাবে" ব্যালেন্সে যোগ হবে। একবার বদলালে আবার কয়েনে ফেরানো যায় না।',
+              'Converted USD is added to your withdrawable balance right away. Conversion cannot be reversed back into coins.',
               style: TextStyle(color: AppColors.muted, fontSize: 12.5, height: 1.5),
             ),
           ],

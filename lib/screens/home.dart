@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../money.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'spin.dart';
 
-/// হোম ট্যাব — সব সংখ্যা সার্ভারের dashboard থেকে
+/// Home tab — every number comes from the server dashboard
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onOpenTab});
 
-  /// অন্য ট্যাবে যাওয়ার জন্য (২ = ওয়ালেট, ৩ = ইনভাইট)
+  /// Switch to another tab (2 = Wallet, 3 = Invite)
   final ValueChanged<int> onOpenTab;
 
   @override
@@ -35,12 +36,12 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 14),
 
                 if (store.error != null) ...[
-                  _InfoStrip(text: 'সর্বশেষ তথ্য আনা যায়নি: ${store.error}', color: AppColors.red),
+                  _InfoStrip(text: 'Could not load the latest data: ${store.error}', color: AppColors.red),
                   const SizedBox(height: 10),
                 ],
                 if (s.needsUpdate) ...[
                   const _InfoStrip(
-                    text: 'অ্যাপের নতুন ভার্সন এসেছে। সব সুবিধা পেতে আপডেট করুন।',
+                    text: 'A new version of the app is available. Please update to get everything.',
                     color: AppColors.amber,
                     icon: Icons.system_update_rounded,
                   ),
@@ -63,7 +64,7 @@ class HomeScreen extends StatelessWidget {
                       child: FeatureTile(
                         icon: Icons.casino_rounded,
                         title: 'Lucky Spin',
-                        subtitle: d.spin.enabled ? 'আজ বাকি ${d.spin.leftToday}/${d.spin.dailyLimit}' : 'এখন বন্ধ',
+                        subtitle: d.spin.enabled ? '${d.spin.leftToday}/${d.spin.dailyLimit} left today' : 'Closed now',
                         gradient: const LinearGradient(colors: [Color(0xFF7C3AED), AppColors.purple]),
                         onTap: () => openSpin(context),
                       ),
@@ -73,10 +74,10 @@ class HomeScreen extends StatelessWidget {
                       child: FeatureTile(
                         icon: Icons.card_giftcard_rounded,
                         title: 'Mystery Box',
-                        subtitle: 'শীঘ্রই আসছে',
+                        subtitle: 'Coming soon',
                         gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFF97316)]),
                         soon: true,
-                        onTap: () => showSnack(context, 'Mystery Box শীঘ্রই আসছে!'),
+                        onTap: () => showSnack(context, 'Mystery Box is coming soon!'),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -84,10 +85,10 @@ class HomeScreen extends StatelessWidget {
                       child: FeatureTile(
                         icon: Icons.redeem_rounded,
                         title: 'Free Bonus',
-                        subtitle: 'শীঘ্রই আসছে',
+                        subtitle: 'Coming soon',
                         gradient: AppColors.primary,
                         soon: true,
-                        onTap: () => showSnack(context, 'Free Bonus শীঘ্রই আসছে!'),
+                        onTap: () => showSnack(context, 'Free Bonus is coming soon!'),
                       ),
                     ),
                   ],
@@ -98,15 +99,15 @@ class HomeScreen extends StatelessWidget {
 
                 Row(
                   children: [
-                    const Text('সাম্প্রতিক লেনদেন',
+                    const Text('Recent transactions',
                         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.text)),
                     const Spacer(),
-                    TextButton(onPressed: () => onOpenTab(2), child: const Text('সব দেখুন')),
+                    TextButton(onPressed: () => onOpenTab(2), child: const Text('See all')),
                   ],
                 ),
                 if (d.recent.isEmpty)
                   const AppCard(
-                    child: Text('এখনো কোনো লেনদেন নেই। টাস্ক করে প্রথম কয়েন আয় করুন!',
+                    child: Text('No transactions yet. Do a task to earn your first coins!',
                         style: TextStyle(color: AppColors.muted)),
                   )
                 else
@@ -130,7 +131,7 @@ class HomeScreen extends StatelessWidget {
   }
 }
 
-/// Spin স্ক্রিন খোলা; ফিরে এলে তথ্য রিফ্রেশ
+/// Open the Spin screen; refresh data on return
 void openSpin(BuildContext context) {
   Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => const SpinScreen()))
@@ -160,7 +161,7 @@ class _Greeting extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('স্বাগতম 👋', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              const Text('Welcome 👋', style: TextStyle(color: AppColors.muted, fontSize: 13)),
               Text(name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -200,7 +201,7 @@ class _InfoStrip extends StatelessWidget {
   }
 }
 
-/// বড় কয়েন ব্যালেন্স কার্ড
+/// Big coin balance card
 class BalanceCard extends StatelessWidget {
   const BalanceCard({super.key, required this.wallet, required this.settings});
   final Wallet wallet;
@@ -223,7 +224,7 @@ class BalanceCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('মোট কয়েন', style: TextStyle(color: AppColors.muted)),
+              const Text('Total coins', style: TextStyle(color: AppColors.muted)),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -231,7 +232,7 @@ class BalanceCard extends StatelessWidget {
                   color: AppColors.teal.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: Text('আজ +${fmtInt(today)}',
+                child: Text('Today +${fmtInt(today)}',
                     style: const TextStyle(color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 12.5)),
               ),
             ],
@@ -256,11 +257,11 @@ class BalanceCard extends StatelessWidget {
             children: [
               const Icon(Icons.account_balance_wallet_rounded, size: 18, color: AppColors.green),
               const SizedBox(width: 6),
-              Text('টাকা: ৳${wallet.cashAvailable}',
+              Text('Cash: ${formatUsdString(wallet.cashAvailable)}',
                   style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 15)),
               if (wallet.cashHeld != '0.00') ...[
                 const SizedBox(width: 8),
-                Text('(প্রক্রিয়াধীন ৳${wallet.cashHeld})', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+                Text('(pending ${formatUsdString(wallet.cashHeld)})', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
               ],
             ],
           ),
@@ -278,8 +279,8 @@ class BalanceCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               today >= max
-                  ? 'আজকের সীমা পূর্ণ (${fmtInt(max)} কয়েন) — কাল আবার আসুন'
-                  : 'আজকের আয় ${fmtInt(today)} / ${fmtInt(max)} কয়েন',
+                  ? "Today's limit reached (${fmtInt(max)} coins) — come back tomorrow"
+                  : "Today's earnings ${fmtInt(today)} / ${fmtInt(max)} coins",
               style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
             ),
           ],
@@ -306,13 +307,13 @@ class _OfferBanner extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('বন্ধুদের ইনভাইট করুন',
+                const Text('Invite your friends',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
                 const SizedBox(height: 4),
                 Text(
                   referralBonus > 0
-                      ? 'প্রতিটা সফল রেফারে পাবেন ${fmtInt(referralBonus)} কয়েন'
-                      : 'আপনার রেফার কোড শেয়ার করুন',
+                      ? 'Earn ${fmtInt(referralBonus)} coins for every successful referral'
+                      : 'Share your referral code',
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
                 ),
               ],
@@ -331,7 +332,7 @@ class _OfferBanner extends StatelessWidget {
   }
 }
 
-/// হোমের ছোট টাইল (Spin / Mystery Box / Free Bonus)
+/// Small home tiles (Spin / Mystery Box / Free Bonus)
 class FeatureTile extends StatelessWidget {
   const FeatureTile({
     super.key,
@@ -382,7 +383,7 @@ class FeatureTile extends StatelessWidget {
   }
 }
 
-/// ডেইলি চেক-ইন কার্ড — হোম আর আয় দুই ট্যাবেই
+/// Daily check-in card — on both Home and Earn tabs
 class CheckinCard extends StatelessWidget {
   const CheckinCard({super.key});
 
@@ -413,13 +414,13 @@ class CheckinCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('ডেইলি চেক-ইন',
+                    const Text('Daily check-in',
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text)),
                     const SizedBox(height: 2),
                     Text(
                       t.completed
-                          ? 'আজকের চেক-ইন সম্পন্ন। কাল আবার আসুন!'
-                          : 'আজ চেক-ইন করে নিন ${fmtInt(t.rewardCoins)} কয়েন',
+                          ? "Today's check-in is done. Come back tomorrow!"
+                          : 'Check in today to get ${fmtInt(t.rewardCoins)} coins',
                       style: const TextStyle(color: AppColors.muted, fontSize: 13),
                     ),
                   ],
@@ -446,7 +447,7 @@ class CheckinCard extends StatelessWidget {
   }
 }
 
-/// একটা লেনদেনের লাইন (হোম আর ওয়ালেটে)
+/// One transaction row (Home and Wallet)
 class TxnTile extends StatelessWidget {
   const TxnTile({super.key, required this.txn});
   final Txn txn;
@@ -480,11 +481,11 @@ class TxnTile extends StatelessWidget {
     final String amountText;
     final Color amountColor;
     if (t.isPayoutInfo) {
-      amountText = 'পাঠানো হয়েছে ✓';
+      amountText = 'Sent ✓';
       amountColor = AppColors.green;
     } else {
       final sign = t.isCredit ? '+' : '−';
-      amountText = t.isCoin ? '$sign${t.amount} কয়েন' : '$sign৳${t.amount}';
+      amountText = t.isCoin ? '$sign${t.amount} coins' : '$sign${formatUsdString(t.amount)}';
       amountColor = t.isCredit ? (t.isCoin ? AppColors.cyan : AppColors.green) : AppColors.red;
     }
     final title = (t.note != null && t.note!.trim().isNotEmpty) ? t.note!.trim() : sourceLabel(t.source);

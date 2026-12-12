@@ -27,6 +27,11 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// International phone: optional leading +, 7-15 digits (spaces/dashes ignored).
+  /// Existing users can still type their local number (e.g. 01...).
+  static String _cleanPhone(String v) => v.replaceAll(RegExp(r'[\s-]'), '');
+  static bool _validPhone(String v) => RegExp(r'^\+?\d{7,15}$').hasMatch(_cleanPhone(v));
+
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
     if (!_form.currentState!.validate()) return;
@@ -36,7 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await Api.I.login(phone: _phone.text.trim(), password: _password.text);
+      await Api.I.login(phone: _cleanPhone(_phone.text.trim()), password: _password.text);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const HomeShell()),
@@ -45,7 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।');
+      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -65,11 +70,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 children: [
                   const Center(child: AppLogo(size: 150)),
                   const SizedBox(height: 22),
-                  const Text('আবার স্বাগতম!',
+                  const Text('Welcome back!',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.text)),
                   const SizedBox(height: 6),
-                  const Text('মোবাইল নম্বর আর পাসওয়ার্ড দিয়ে সাইন ইন করুন',
+                  const Text('Sign in with your phone number and password',
                       textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                   const SizedBox(height: 28),
 
@@ -81,8 +86,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.telephoneNumber],
                     style: const TextStyle(color: AppColors.text),
-                    decoration: appInput(label: 'মোবাইল নম্বর', hint: '01XXXXXXXXX', icon: Icons.phone_android_rounded),
-                    validator: (v) => (v == null || v.trim().length < 11) ? 'সঠিক মোবাইল নম্বর দিন' : null,
+                    decoration: appInput(label: 'Phone number', hint: '+8801XXXXXXXXX or your number', icon: Icons.phone_android_rounded),
+                    validator: (v) => (v == null || !_validPhone(v)) ? 'Enter a valid phone number' : null,
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
@@ -93,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     onFieldSubmitted: (_) => _submit(),
                     style: const TextStyle(color: AppColors.text),
                     decoration: appInput(
-                      label: 'পাসওয়ার্ড',
+                      label: 'Password',
                       icon: Icons.lock_outline_rounded,
                       suffix: IconButton(
                         onPressed: () => setState(() => _hide = !_hide),
@@ -101,10 +106,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: AppColors.muted),
                       ),
                     ),
-                    validator: (v) => (v == null || v.isEmpty) ? 'পাসওয়ার্ড দিন' : null,
+                    validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
                   ),
                   const SizedBox(height: 24),
-                  AppButton(label: 'সাইন ইন', icon: Icons.login_rounded, loading: _loading, onPressed: _submit),
+                  AppButton(label: 'Sign in', icon: Icons.login_rounded, loading: _loading, onPressed: _submit),
                   const SizedBox(height: 18),
                   TextButton(
                     onPressed: _loading
@@ -113,9 +118,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               MaterialPageRoute(builder: (_) => const RegisterScreen()),
                             ),
                     child: const Text.rich(TextSpan(children: [
-                      TextSpan(text: 'একাউন্ট নেই? ', style: TextStyle(color: AppColors.muted)),
+                      TextSpan(text: 'No account yet? ', style: TextStyle(color: AppColors.muted)),
                       TextSpan(
-                          text: 'নতুন একাউন্ট খুলুন',
+                          text: 'Create an account',
                           style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
                     ])),
                   ),

@@ -23,7 +23,62 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _hide = true;
   bool _loading = false;
   String? _error;
-  String? _errorField; // সার্ভার যে ঘরে ভুল বলেছে
+  String? _errorField; // field the server complained about
+
+  /// (name, ISO2 code) — Bangladesh first as the default, then common countries.
+  static const _countries = <(String, String)>[
+    ('Bangladesh', 'BD'),
+    ('India', 'IN'),
+    ('Pakistan', 'PK'),
+    ('Nepal', 'NP'),
+    ('Sri Lanka', 'LK'),
+    ('United Arab Emirates', 'AE'),
+    ('Saudi Arabia', 'SA'),
+    ('Qatar', 'QA'),
+    ('Kuwait', 'KW'),
+    ('Oman', 'OM'),
+    ('Bahrain', 'BH'),
+    ('Malaysia', 'MY'),
+    ('Singapore', 'SG'),
+    ('Indonesia', 'ID'),
+    ('Philippines', 'PH'),
+    ('Vietnam', 'VN'),
+    ('Thailand', 'TH'),
+    ('Myanmar', 'MM'),
+    ('Cambodia', 'KH'),
+    ('China', 'CN'),
+    ('Japan', 'JP'),
+    ('South Korea', 'KR'),
+    ('Australia', 'AU'),
+    ('New Zealand', 'NZ'),
+    ('United Kingdom', 'GB'),
+    ('Ireland', 'IE'),
+    ('Germany', 'DE'),
+    ('France', 'FR'),
+    ('Spain', 'ES'),
+    ('Italy', 'IT'),
+    ('Netherlands', 'NL'),
+    ('Sweden', 'SE'),
+    ('Norway', 'NO'),
+    ('Poland', 'PL'),
+    ('Turkey', 'TR'),
+    ('Egypt', 'EG'),
+    ('Nigeria', 'NG'),
+    ('Kenya', 'KE'),
+    ('South Africa', 'ZA'),
+    ('Ghana', 'GH'),
+    ('United States', 'US'),
+    ('Canada', 'CA'),
+    ('Mexico', 'MX'),
+    ('Brazil', 'BR'),
+    ('Argentina', 'AR'),
+  ];
+
+  String _countryCode = 'BD';
+
+  /// International phone: optional leading +, 7-15 digits (spaces/dashes ignored).
+  static String _cleanPhone(String v) => v.replaceAll(RegExp(r'[\s-]'), '');
+  static bool _validPhone(String v) => RegExp(r'^\+?\d{7,15}$').hasMatch(_cleanPhone(v));
 
   @override
   void dispose() {
@@ -45,13 +100,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       final r = await Api.I.register(
         name: _name.text.trim(),
-        phone: _phone.text.trim(),
+        phone: _cleanPhone(_phone.text.trim()),
         password: _password.text,
         referCode: _refer.text.trim().toUpperCase(),
+        countryCode: _countryCode,
       );
       if (!mounted) return;
-      final bonus = r.wallet.coins > 0 ? ' আপনি পেয়েছেন ${r.wallet.coins} কয়েন বোনাস!' : '';
-      showSnack(context, 'একাউন্ট তৈরি হয়েছে।$bonus');
+      final bonus = r.wallet.coins > 0 ? ' You received a ${r.wallet.coins} coin bonus!' : '';
+      showSnack(context, 'Account created.$bonus');
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const HomeShell()),
         (route) => false,
@@ -64,13 +120,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         });
       }
     } catch (_) {
-      if (mounted) setState(() => _error = 'কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।');
+      if (mounted) setState(() => _error = 'Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
   }
 
-  /// সার্ভার কোনো ঘরে ভুল বললে সেই ঘরের বর্ডার লাল
+  /// If the server flags a field, that field gets a red border
   InputDecoration _deco(String field, {required String label, String? hint, IconData? icon, Widget? suffix}) {
     final d = appInput(label: label, hint: hint, icon: icon, suffix: suffix);
     if (_errorField != field) return d;
@@ -96,11 +152,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 8),
                 const Center(child: AppLogo(size: 130)),
                 const SizedBox(height: 18),
-                const Text('নতুন একাউন্ট',
+                const Text('Create account',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.text)),
                 const SizedBox(height: 6),
-                const Text('এক মিনিটে একাউন্ট খুলে কয়েন আয় শুরু করুন',
+                const Text('Open an account in a minute and start earning coins',
                     textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted)),
                 const SizedBox(height: 24),
 
@@ -112,11 +168,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.name],
                   style: const TextStyle(color: AppColors.text),
-                  decoration: _deco('name', label: 'আপনার নাম', icon: Icons.person_outline_rounded),
+                  decoration: _deco('name', label: 'Your name', icon: Icons.person_outline_rounded),
                   validator: (v) {
                     final t = (v ?? '').trim();
-                    if (t.length < 2 || t.length > 60) return 'নাম ২ থেকে ৬০ অক্ষরের মধ্যে দিন';
+                    if (t.length < 2 || t.length > 60) return 'Name must be 2 to 60 characters';
                     return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<String>(
+                  value: _countryCode,
+                  isExpanded: true,
+                  dropdownColor: AppColors.surface,
+                  iconEnabledColor: AppColors.muted,
+                  style: const TextStyle(color: AppColors.text),
+                  decoration: _deco('country_code', label: 'Country', icon: Icons.public_rounded),
+                  items: _countries
+                      .map((c) => DropdownMenuItem<String>(value: c.$2, child: Text('${c.$1} (${c.$2})')))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => _countryCode = v);
                   },
                 ),
                 const SizedBox(height: 14),
@@ -126,8 +197,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.telephoneNumber],
                   style: const TextStyle(color: AppColors.text),
-                  decoration: _deco('phone', label: 'মোবাইল নম্বর', hint: '01XXXXXXXXX', icon: Icons.phone_android_rounded),
-                  validator: (v) => (v == null || v.trim().length < 11) ? 'সঠিক মোবাইল নম্বর দিন' : null,
+                  decoration: _deco('phone', label: 'Phone number', hint: '+8801XXXXXXXXX or your number', icon: Icons.phone_android_rounded),
+                  validator: (v) => (v == null || !_validPhone(v)) ? 'Enter a valid phone number' : null,
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
@@ -138,7 +209,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   style: const TextStyle(color: AppColors.text),
                   decoration: _deco(
                     'password',
-                    label: 'পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)',
+                    label: 'Password (at least 8 characters)',
                     icon: Icons.lock_outline_rounded,
                     suffix: IconButton(
                       onPressed: () => setState(() => _hide = !_hide),
@@ -146,7 +217,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           color: AppColors.muted),
                     ),
                   ),
-                  validator: (v) => (v == null || v.length < 8) ? 'পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে' : null,
+                  validator: (v) => (v == null || v.length < 8) ? 'Password must be at least 8 characters' : null,
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
@@ -154,8 +225,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   obscureText: _hide,
                   textInputAction: TextInputAction.next,
                   style: const TextStyle(color: AppColors.text),
-                  decoration: appInput(label: 'পাসওয়ার্ড আবার লিখুন', icon: Icons.lock_reset_rounded),
-                  validator: (v) => v != _password.text ? 'দুইটা পাসওয়ার্ড মেলেনি' : null,
+                  decoration: appInput(label: 'Repeat password', icon: Icons.lock_reset_rounded),
+                  validator: (v) => v != _password.text ? 'Passwords do not match' : null,
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
@@ -168,11 +239,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ],
                   onFieldSubmitted: (_) => _submit(),
                   style: const TextStyle(color: AppColors.text, letterSpacing: 1.5),
-                  decoration: _deco('refer_code', label: 'রেফার কোড (ঐচ্ছিক)', icon: Icons.card_giftcard_rounded),
+                  decoration: _deco('refer_code', label: 'Referral code (optional)', icon: Icons.card_giftcard_rounded),
                 ),
                 const SizedBox(height: 24),
                 AppButton(
-                  label: 'একাউন্ট খুলুন',
+                  label: 'Create account',
                   icon: Icons.person_add_alt_1_rounded,
                   loading: _loading,
                   onPressed: _submit,
@@ -185,8 +256,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             MaterialPageRoute(builder: (_) => const LoginScreen()),
                           ),
                   child: const Text.rich(TextSpan(children: [
-                    TextSpan(text: 'আগেই একাউন্ট আছে? ', style: TextStyle(color: AppColors.muted)),
-                    TextSpan(text: 'সাইন ইন', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                    TextSpan(text: 'Already have an account? ', style: TextStyle(color: AppColors.muted)),
+                    TextSpan(text: 'Sign in', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
                   ])),
                 ),
               ],

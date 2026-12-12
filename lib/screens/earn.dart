@@ -8,7 +8,7 @@ import '../store.dart';
 import '../theme.dart';
 import 'home.dart';
 
-/// আয় ট্যাব — চেক-ইন, স্পিন আর টাস্কের তালিকা
+/// Earn tab — check-in, spin and the task list
 class EarnScreen extends StatefulWidget {
   const EarnScreen({super.key});
 
@@ -19,7 +19,7 @@ class EarnScreen extends StatefulWidget {
 class _EarnScreenState extends State<EarnScreen> {
   final DashboardStore store = DashboardStore.I;
 
-  /// link টাস্কের কাউন্টডাউন দেখাতে প্রতি সেকেন্ডে আপডেট (দরকার হলেই চলে)
+  /// Updates every second for link-task countdowns (only runs when needed)
   Timer? _ticker;
 
   @override
@@ -48,7 +48,7 @@ class _EarnScreenState extends State<EarnScreen> {
     }
   }
 
-  /// link টাস্ক শুরু — লিংক খোলে, তারপর min_seconds গোনা শুরু
+  /// Start a link task — opens the link, then counts min_seconds
   Future<void> _startLink(TaskItem t) async {
     final url = (t.url ?? '').trim();
     if (url.isNotEmpty) {
@@ -62,7 +62,7 @@ class _EarnScreenState extends State<EarnScreen> {
         }
       }
       if (!opened) {
-        if (mounted) showSnack(context, 'লিংকটি খোলা যায়নি। পরে আবার চেষ্টা করুন।', error: true);
+        if (mounted) showSnack(context, 'Could not open the link. Please try again later.', error: true);
         return;
       }
     }
@@ -89,7 +89,7 @@ class _EarnScreenState extends State<EarnScreen> {
                 Row(
                   children: [
                     const Expanded(
-                      child: Text('আয় করুন',
+                      child: Text('Earn',
                           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: AppColors.text)),
                     ),
                     _CoinChip(coins: d.wallet.coins),
@@ -98,7 +98,7 @@ class _EarnScreenState extends State<EarnScreen> {
                 if (d.settings.maxDailyCoins > 0) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'আজকের আয় ${fmtInt(d.wallet.todayCoins)} / ${fmtInt(d.settings.maxDailyCoins)} কয়েন',
+                    "Today's earnings ${fmtInt(d.wallet.todayCoins)} / ${fmtInt(d.settings.maxDailyCoins)} coins",
                     style: const TextStyle(color: AppColors.muted, fontSize: 13),
                   ),
                 ],
@@ -115,10 +115,10 @@ class _EarnScreenState extends State<EarnScreen> {
 
                 Row(
                   children: [
-                    const Text('টাস্ক',
+                    const Text('Tasks',
                         style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text)),
                     const SizedBox(width: 8),
-                    Text('${tasks.where((t) => !t.completed).length}টা বাকি',
+                    Text('${tasks.where((t) => !t.completed).length} left',
                         style: const TextStyle(color: AppColors.muted, fontSize: 13)),
                   ],
                 ),
@@ -126,7 +126,7 @@ class _EarnScreenState extends State<EarnScreen> {
 
                 if (tasks.isEmpty)
                   const AppCard(
-                    child: Text('এখন কোনো টাস্ক নেই। একটু পরে আবার দেখুন।', style: TextStyle(color: AppColors.muted)),
+                    child: Text('No tasks right now. Check back a little later.', style: TextStyle(color: AppColors.muted)),
                   )
                 else
                   for (final t in tasks) ...[
@@ -136,7 +136,7 @@ class _EarnScreenState extends State<EarnScreen> {
 
                 const SizedBox(height: 6),
                 const Text(
-                  'লিংক টাস্ক: "শুরু করুন" চাপলে লিংক খুলবে। কাজটা শেষ করে অ্যাপে ফিরে এসে সময় শেষ হলে ক্লেইম করুন।',
+                  'Link tasks: tap "Start" to open the link. Finish it, come back to the app, and claim once the timer ends.',
                   style: TextStyle(color: AppColors.muted, fontSize: 12, height: 1.5),
                 ),
               ],
@@ -147,25 +147,25 @@ class _EarnScreenState extends State<EarnScreen> {
     );
   }
 
-  /// প্রতিটা টাস্কের ডান পাশের বাটন/ব্যাজ
+  /// The button/badge on the right of each task
   Widget _action(TaskItem t) {
     if (t.completed) {
-      return const _Badge(text: 'সম্পন্ন ✓', color: AppColors.green);
+      return const _Badge(text: 'Done ✓', color: AppColors.green);
     }
     if (!t.claimable) {
-      return const _Badge(text: 'শীঘ্রই আসছে', color: AppColors.amber);
+      return const _Badge(text: 'Coming soon', color: AppColors.amber);
     }
 
     final busy = store.claiming.contains(t.id);
-    final left = store.secondsLeft(t); // null = এখনো শুরু হয়নি
+    final left = store.secondsLeft(t); // null = not started yet
     if (left == null) {
-      return _SmallButton(label: 'শুরু করুন', onPressed: () => _startLink(t));
+      return _SmallButton(label: 'Start', onPressed: () => _startLink(t));
     }
     if (left > 0) {
-      return _Badge(text: 'অপেক্ষা ${left}s', color: AppColors.cyan);
+      return _Badge(text: 'Wait ${left}s', color: AppColors.cyan);
     }
     return _SmallButton(
-      label: 'ক্লেইম +${fmtInt(t.rewardCoins)}',
+      label: 'Claim +${fmtInt(t.rewardCoins)}',
       loading: busy,
       onPressed: () => store.claim(context, t),
     );
@@ -232,8 +232,8 @@ class _SpinCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   !spin.enabled
-                      ? 'Lucky Spin এখন বন্ধ'
-                      : (can ? 'আজ ${spin.leftToday}টা স্পিন বাকি' : 'আজকের স্পিন শেষ — কাল আবার'),
+                      ? 'Lucky Spin is closed right now'
+                      : (can ? '${spin.leftToday} spins left today' : "Today's spins are done — back tomorrow"),
                   style: const TextStyle(color: AppColors.muted, fontSize: 13),
                 ),
               ],
@@ -246,7 +246,7 @@ class _SpinCard extends StatelessWidget {
   }
 }
 
-/// TheoremReach survey offerwall কার্ড
+/// TheoremReach survey offerwall card
 class _SurveyCard extends StatefulWidget {
   const _SurveyCard();
 
@@ -272,12 +272,12 @@ class _SurveyCardState extends State<_SurveyCard> {
         }
       }
       if (!opened && mounted) {
-        showSnack(context, 'সার্ভে পেজ খোলা যায়নি। পরে আবার চেষ্টা করুন।', error: true);
+        showSnack(context, 'Could not open the survey page. Please try again later.', error: true);
       }
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message, error: true);
     } catch (_) {
-      if (mounted) showSnack(context, 'কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।', error: true);
+      if (mounted) showSnack(context, 'Something went wrong. Please try again.', error: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -308,10 +308,10 @@ class _SurveyCardState extends State<_SurveyCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Survey করে আয় করুন',
+                Text('Earn with surveys',
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text)),
                 SizedBox(height: 2),
-                Text('ছোট সার্ভে শেষ করলেই কয়েন ওয়ালেটে যোগ হবে',
+                Text('Finish a short survey and coins land in your wallet',
                     style: TextStyle(color: AppColors.muted, fontSize: 13)),
               ],
             ),
@@ -393,7 +393,7 @@ class _TaskCard extends StatelessWidget {
                           style: const TextStyle(color: AppColors.amber, fontWeight: FontWeight.w800, fontSize: 13)),
                       const SizedBox(width: 8),
                       _Badge(
-                        text: t.repeatType == 'daily' ? 'প্রতিদিন' : 'একবার',
+                        text: t.repeatType == 'daily' ? 'Daily' : 'Once',
                         color: AppColors.muted,
                         small: true,
                       ),
