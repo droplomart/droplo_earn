@@ -15,7 +15,7 @@ dependencies:
   shared_preferences: ^2.5.6 # টোকেন, device_id, onboarding দেখা হয়েছে কিনা
   uuid: ^4.6.0               # request_key আর device_id
   url_launcher: ^6.3.3       # টাস্কের লিংক, Telegram সাপোর্ট খোলা
-  google_mobile_ads: ^9.2.0  # AdMob rewarded video (spin double)
+  google_mobile_ads: ^8.0.0  # AdMob rewarded video (spin double)
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.3
