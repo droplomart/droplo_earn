@@ -66,7 +66,7 @@ jobs:
           # Stop AdMob SDK auto-initializing via its ContentProvider at app
           # launch (launch crash); we initialize lazily in Dart instead.
           grep -q 'MobileAdsInitProvider' "$M" || \
-            sed -i 's#</application>#<provider android:name="com.google.android.gms.ads.MobileAdsInitProvider" android:authorities="com.droplomart.droplo_earn.mobileadsinitprovider" tools:node="remove"/>\n        <meta-data android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION" android:value="false"/>\n        <meta-data android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING" android:value="false"/>\n    </application>#' "$M"
+            sed -i 's#</application>#<provider android:name="com.google.android.gms.ads.MobileAdsInitProvider" android:authorities="com.droplomart.droplo_earn.mobileadsinitprovider" tools:node="remove"/>\n        <meta-data android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION" android:value="false" tools:replace="android:value"/>\n        <meta-data android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING" android:value="false" tools:replace="android:value"/>\n    </application>#' "$M"
           echo "---- যাচাই ----"
           grep -n 'INTERNET\|android:label\|APPLICATION_ID' "$M"
 
