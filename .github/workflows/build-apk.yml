@@ -60,8 +60,13 @@ jobs:
           # AdMob APPLICATION_ID meta-data (idempotent)
           grep -q 'com.google.android.gms.ads.APPLICATION_ID' "$M" || \
             sed -i 's#</application>#        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-8921538551293595~4738658377"/>\n    </application>#' "$M"
+          grep -q 'xmlns:tools' "$M" || sed -i 's#<manifest #<manifest xmlns:tools="http://schemas.android.com/tools" #' "$M"
           grep -q 'com.google.android.gms.permission.AD_ID' "$M" || \
             sed -i 's#<application#<uses-permission android:name="com.google.android.gms.permission.AD_ID"/>\n    <application#' "$M"
+          # Stop AdMob SDK auto-initializing via its ContentProvider at app
+          # launch (launch crash); we initialize lazily in Dart instead.
+          grep -q 'MobileAdsInitProvider' "$M" || \
+            sed -i 's#</application>#<provider android:name="com.google.android.gms.ads.MobileAdsInitProvider" android:authorities="com.droplomart.droplo_earn.mobileadsinitprovider" tools:node="remove"/>\n        <meta-data android:name="com.google.android.gms.ads.flag.OPTIMIZE_INITIALIZATION" android:value="false"/>\n        <meta-data android:name="com.google.android.gms.ads.flag.OPTIMIZE_AD_LOADING" android:value="false"/>\n    </application>#' "$M"
           echo "---- যাচাই ----"
           grep -n 'INTERNET\|android:label\|APPLICATION_ID' "$M"
 
