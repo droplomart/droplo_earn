@@ -110,6 +110,7 @@ class AppSettings {
   int get signupBonus => _int(raw['signup_bonus_coins']);
   int get referralBonus => _int(raw['referral_bonus_coins']);
   int get referredBonus => _int(raw['referred_bonus_coins']);
+  int get referralUnlockCoins => _int(raw['referral_unlock_coins'], 500);
   int get dailyCheckinCoins => _int(raw['daily_checkin_coins']);
   int get maxDailyCoins => _int(raw['max_daily_coins']);
   bool get convertEnabled => _bool(raw['convert_enabled']);
@@ -310,6 +311,9 @@ class Dashboard {
     required this.tasks,
     required this.referralCount,
     required this.referralCoins,
+    this.referralPending = 0,
+    this.myReferralPending = false,
+    this.myReferralEarned = 0,
     required this.recent,
     required this.spin,
     required this.serverDate,
@@ -321,6 +325,9 @@ class Dashboard {
   final List<TaskItem> tasks;
   final int referralCount;
   final int referralCoins;
+  final int referralPending;
+  final bool myReferralPending;
+  final int myReferralEarned;
   final List<Txn> recent;
   final SpinInfo spin;
   final String serverDate;
@@ -335,6 +342,9 @@ class Dashboard {
       tasks: _list(j['tasks']).map((e) => TaskItem.fromJson(_map(e))).toList(),
       referralCount: _int(ref['count']),
       referralCoins: _int(ref['coins_total']),
+      referralPending: _int(ref['pending']),
+      myReferralPending: _bool(ref['my_pending']),
+      myReferralEarned: _int(ref['my_earned']),
       recent: _list(j['recent_transactions']).map((e) => Txn.fromJson(_map(e))).toList(),
       spin: spin is Map ? SpinInfo.fromJson(_map(spin)) : SpinInfo.disabled(),
       serverDate: _str(j['server_date']),
