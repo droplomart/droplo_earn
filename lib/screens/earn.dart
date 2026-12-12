@@ -108,6 +108,9 @@ class _EarnScreenState extends State<EarnScreen> {
                 const SizedBox(height: 12),
 
                 _SpinCard(spin: d.spin),
+                const SizedBox(height: 12),
+
+                const _SurveyCard(),
                 const SizedBox(height: 20),
 
                 Row(
@@ -237,6 +240,89 @@ class _SpinCard extends StatelessWidget {
             ),
           ),
           Icon(Icons.chevron_right_rounded, color: can ? AppColors.purple : AppColors.muted, size: 30),
+        ],
+      ),
+    );
+  }
+}
+
+/// TheoremReach survey offerwall কার্ড
+class _SurveyCard extends StatefulWidget {
+  const _SurveyCard();
+
+  @override
+  State<_SurveyCard> createState() => _SurveyCardState();
+}
+
+class _SurveyCardState extends State<_SurveyCard> {
+  bool _loading = false;
+
+  Future<void> _open() async {
+    if (_loading) return;
+    setState(() => _loading = true);
+    try {
+      final url = await Api.I.offerwallLink('theoremreach');
+      final uri = Uri.tryParse(url);
+      var opened = false;
+      if (uri != null) {
+        try {
+          opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } catch (_) {
+          opened = false;
+        }
+      }
+      if (!opened && mounted) {
+        showSnack(context, 'সার্ভে পেজ খোলা যায়নি। পরে আবার চেষ্টা করুন।', error: true);
+      }
+    } on ApiException catch (e) {
+      if (mounted) showSnack(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) showSnack(context, 'কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।', error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      gradient: const LinearGradient(
+        colors: [Color(0xFF0B3B4D), Color(0xFF14204A)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      onTap: _open,
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              gradient: AppColors.primary,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.poll_rounded, color: Colors.white, size: 28),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Survey করে আয় করুন',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text)),
+                SizedBox(height: 2),
+                Text('ছোট সার্ভে শেষ করলেই কয়েন ওয়ালেটে যোগ হবে',
+                    style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              ],
+            ),
+          ),
+          _loading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.4, color: AppColors.cyan),
+                )
+              : const Icon(Icons.chevron_right_rounded, color: AppColors.cyan, size: 30),
         ],
       ),
     );
