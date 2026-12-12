@@ -21,12 +21,8 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Ads init after first frame, guarded: an ads failure must never crash startup
-  WidgetsBinding.instance.addPostFrameCallback((_) async {
-    try {
-      await MobileAds.instance.initialize();
-    } catch (_) {}
-  });
+  // Ads are initialized lazily on first rewarded load (see spin/home),
+  // never at startup, so an ads failure cannot crash app launch.
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
