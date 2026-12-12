@@ -32,7 +32,7 @@ class InviteScreen extends StatelessWidget {
           if (s.referredBonus > 0) {
             shareText
               ..writeln()
-              ..write('কোড দিলে আপনি পাবেন ${fmtInt(s.referredBonus)} কয়েন বোনাস।');
+              ..write('কোড দিয়ে জয়েন করে ${fmtInt(s.referralUnlockCoins)} কয়েন আয় করলে আপনি পাবেন ${fmtInt(s.referredBonus)} কয়েন বোনাস।');
           }
 
           return RefreshIndicator(
@@ -100,7 +100,7 @@ class InviteScreen extends StatelessWidget {
                       child: _BonusBox(
                         title: 'আপনি পাবেন',
                         coins: s.referralBonus,
-                        note: 'প্রতিটা সফল রেফারে',
+                        note: 'বন্ধু ${fmtInt(s.referralUnlockCoins)} কয়েন আয় করলে',
                         color: AppColors.cyan,
                       ),
                     ),
@@ -109,7 +109,7 @@ class InviteScreen extends StatelessWidget {
                       child: _BonusBox(
                         title: 'বন্ধু পাবে',
                         coins: s.referredBonus,
-                        note: 'আপনার কোড দিয়ে জয়েন করলে',
+                        note: '${fmtInt(s.referralUnlockCoins)} কয়েন আয় করলে',
                         color: AppColors.purple,
                       ),
                     ),
@@ -136,10 +136,29 @@ class InviteScreen extends StatelessWidget {
                 const _Step(n: '২', title: 'বন্ধু একাউন্ট খুলবে', text: 'রেজিস্ট্রেশনের সময় "রেফার কোড" ঘরে আপনার কোড দেবে।'),
                 _Step(
                   n: '৩',
+                  title: 'বন্ধু কাজ করবে',
+                  text: 'বন্ধু টাস্ক/চেক-ইন/স্পিন করে মোট ${fmtInt(s.referralUnlockCoins)} কয়েন আয় করলেই শর্ত পূরণ হবে।',
+                ),
+                _Step(
+                  n: '৪',
                   title: 'দুজনেই বোনাস',
-                  text: 'একাউন্ট খোলার সাথে সাথে আপনার আর বন্ধুর ওয়ালেটে কয়েন যোগ হবে'
+                  text: 'শর্ত পূরণের সাথে সাথে আপনার আর বন্ধুর ওয়ালেটে কয়েন যোগ হবে'
                       '${s.referralBonus > 0 ? ' (আপনি ${fmtInt(s.referralBonus)}, বন্ধু ${fmtInt(s.referredBonus)})' : ''}।',
                 ),
+                if (d.referralPending > 0) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '${fmtInt(d.referralPending)} জন বন্ধু শর্ত পূরণের পথে আছে — পূরণ হলেই বোনাস পাবেন।',
+                    style: const TextStyle(color: AppColors.amber, fontSize: 13, height: 1.5),
+                  ),
+                ],
+                if (d.myReferralPending) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'আপনার নিজের রেফারেল বোনাস বাকি: ${fmtInt(d.myReferralEarned)}/${fmtInt(s.referralUnlockCoins)} কয়েন আয় হয়েছে।',
+                    style: const TextStyle(color: AppColors.cyan, fontSize: 13, height: 1.5),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 const Text(
                   'নিজের অন্য একাউন্ট বা একই ফোনে খোলা একাউন্টে রেফার বোনাস দেওয়া হয় না।',
