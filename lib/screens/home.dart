@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../api.dart';
+import '../config.dart';
 import '../money.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -74,10 +76,15 @@ class HomeScreen extends StatelessWidget {
                       child: FeatureTile(
                         icon: Icons.card_giftcard_rounded,
                         title: 'Mystery Box',
-                        subtitle: 'Coming soon',
+                        subtitle: !d.mystery.enabled
+                            ? 'Closed now'
+                            : d.mystery.freeLeft > 0
+                                ? 'Free box ready'
+                                : d.mystery.adLeft > 0
+                                    ? 'Watch video'
+                                    : 'Come back tomorrow',
                         gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFF97316)]),
-                        soon: true,
-                        onTap: () => showSnack(context, 'Mystery Box is coming soon!'),
+                        onTap: () => openMysteryBox(context),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -85,10 +92,15 @@ class HomeScreen extends StatelessWidget {
                       child: FeatureTile(
                         icon: Icons.redeem_rounded,
                         title: 'Free Bonus',
-                        subtitle: 'Coming soon',
+                        subtitle: !d.bonus.enabled
+                            ? 'Closed now'
+                            : d.bonus.available
+                                ? 'Claim ${fmtInt(d.bonus.coins)} coins'
+                                : d.bonus.claimsLeft > 0
+                                    ? 'Next ${bonusWaitText(d.bonus.nextAvailableAt)}'
+                                    : 'Come back tomorrow',
                         gradient: AppColors.primary,
-                        soon: true,
-                        onTap: () => showSnack(context, 'Free Bonus is coming soon!'),
+                        onTap: () => openFreeBonus(context),
                       ),
                     ),
                   ],
@@ -518,6 +530,327 @@ class TxnTile extends StatelessWidget {
           Text(amountText, style: TextStyle(color: amountColor, fontWeight: FontWeight.w800, fontSize: 13.5)),
         ],
       ),
+    );
+  }
+}
+
+// =====================================================================
+// Mystery Box + Free Bonus
+// =====================================================================
+
+/// "in 2h 15m" / "in 45m" / "soon" for the next free bonus.
+String bonusWaitText(DateTime? next) {
+  if (next == null) return 'tomorrow';
+  final diff = next.difference(DateTime.now());
+  if (diff.isNegative) return 'soon';
+  final h = diff.inHours;
+  final m = diff.inMinutes % 60;
+  if (h > 0) return 'in ${h}h ${m}m';
+  if (m > 0) return 'in ${m}m';
+  return 'soon';
+}
+
+void openMysteryBox(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: AppColors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => const _MysteryBoxSheet(),
+  );
+}
+
+void openFreeBonus(BuildContext context) {
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: AppColors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (_) => const _FreeBonusSheet(),
+  );
+}
+
+class _SheetShell extends StatelessWidget {
+  const _SheetShell({required this.icon, required this.gradient, required this.title, required this.children});
+
+  final IconData icon;
+  final Gradient gradient;
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(20)),
+              child: Icon(icon, color: Colors.white, size: 38),
+            ),
+            const SizedBox(height: 14),
+            Text(title,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.text)),
+            const SizedBox(height: 8),
+            ...children,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MysteryBoxSheet extends StatefulWidget {
+  const _MysteryBoxSheet();
+
+  @override
+  State<_MysteryBoxSheet> createState() => _MysteryBoxSheetState();
+}
+
+class _MysteryBoxSheetState extends State<_MysteryBoxSheet> {
+  final DashboardStore store = DashboardStore.I;
+  RewardedAd? _ad;
+  bool _adLoading = false;
+  bool _busy = false;
+  String? _pendingKey;
+  bool _pendingViaAd = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAd();
+  }
+
+  @override
+  void dispose() {
+    _ad?.dispose();
+    super.dispose();
+  }
+
+  void _loadAd() {
+    if (_ad != null || _adLoading) return;
+    _adLoading = true;
+    RewardedAd.load(
+      adUnitId: AppConfig.rewardedAdUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          _adLoading = false;
+          _ad = ad;
+        },
+        onAdFailedToLoad: (error) {
+          _adLoading = false;
+          _ad = null;
+        },
+      ),
+    );
+  }
+
+  Future<void> _open({required bool viaAd}) async {
+    if (_busy) return;
+    // Same key on retry after a network failure: no second box counts.
+    if (_pendingKey == null || _pendingViaAd != viaAd) {
+      _pendingKey = Api.I.newRequestKey();
+      _pendingViaAd = viaAd;
+    }
+    setState(() => _busy = true);
+    try {
+      final r = await Api.I.mysteryBox(viaAd: viaAd, requestKey: _pendingKey!);
+      _pendingKey = null;
+      await store.refresh();
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      _showPrize(r);
+    } on ApiException catch (e) {
+      if (!e.isNetwork) _pendingKey = null;
+      await store.refresh();
+      if (mounted && !e.isUnauthorized) showSnack(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) showSnack(context, 'Something went wrong. Please try again.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _showPrize(MysteryResult r) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Mystery Box opened!',
+            style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800)),
+        content: Text(
+          r.capped
+              ? 'You won ${fmtInt(r.prizeCoins)} coins. ${fmtInt(r.coinsEarned)} added (daily limit reached).'
+              : 'You won ${fmtInt(r.coinsEarned)} coins!',
+          style: const TextStyle(color: AppColors.muted, fontSize: 16),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Collect', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _watchVideo() async {
+    if (_busy) return;
+    final ad = _ad;
+    if (ad == null) {
+      _loadAd();
+      showSnack(context, 'No video available right now. Try again in a moment.', error: true);
+      return;
+    }
+    _ad = null;
+    setState(() => _busy = true);
+    var earned = false;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) async {
+        ad.dispose();
+        _loadAd();
+        if (!mounted) return;
+        setState(() => _busy = false);
+        if (!earned) {
+          showSnack(context, 'Video not completed. The box stays closed.');
+          return;
+        }
+        await _open(viaAd: true);
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        ad.dispose();
+        _loadAd();
+        if (!mounted) return;
+        setState(() => _busy = false);
+        showSnack(context, 'No video available right now. Try again in a moment.', error: true);
+      },
+    );
+    await ad.show(onUserEarnedReward: (ad, reward) => earned = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final m = store.data?.mystery ?? MysteryInfo.disabled();
+        return _SheetShell(
+          icon: Icons.card_giftcard_rounded,
+          gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFF97316)]),
+          title: 'Mystery Box',
+          children: [
+            const Text(
+              'Open the box and win random coins — up to 500!',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted, fontSize: 14.5),
+            ),
+            const SizedBox(height: 18),
+            if (!m.enabled)
+              const Text('Mystery Box is closed right now.',
+                  style: TextStyle(color: AppColors.muted))
+            else if (m.freeLeft > 0)
+              AppButton(
+                label: 'Open free box',
+                icon: Icons.lock_open_rounded,
+                loading: _busy,
+                onPressed: () => _open(viaAd: false),
+              )
+            else if (m.adLeft > 0)
+              AppButton(
+                label: 'Watch video for another box',
+                icon: Icons.play_circle_rounded,
+                loading: _busy,
+                onPressed: _watchVideo,
+              )
+            else
+              const Text('No boxes left today. Come back tomorrow!',
+                  style: TextStyle(color: AppColors.muted)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _FreeBonusSheet extends StatefulWidget {
+  const _FreeBonusSheet();
+
+  @override
+  State<_FreeBonusSheet> createState() => _FreeBonusSheetState();
+}
+
+class _FreeBonusSheetState extends State<_FreeBonusSheet> {
+  final DashboardStore store = DashboardStore.I;
+  bool _busy = false;
+  String? _pendingKey;
+
+  Future<void> _claim() async {
+    if (_busy) return;
+    _pendingKey ??= Api.I.newRequestKey();
+    setState(() => _busy = true);
+    try {
+      final r = await Api.I.freeBonus(_pendingKey!);
+      _pendingKey = null;
+      await store.refresh();
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showSnack(context, 'Free Bonus claimed: +${fmtInt(r.coinsEarned)} coins');
+    } on ApiException catch (e) {
+      // 429 bonus_wait / bonus_limit / daily_limit: show server message.
+      if (!e.isNetwork) _pendingKey = null;
+      await store.refresh();
+      if (mounted && !e.isUnauthorized) showSnack(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) showSnack(context, 'Something went wrong. Please try again.', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final b = store.data?.bonus ?? BonusInfo.disabled();
+        return _SheetShell(
+          icon: Icons.redeem_rounded,
+          gradient: AppColors.primary,
+          title: 'Free Bonus',
+          children: [
+            Text(
+              'Claim ${fmtInt(b.coins)} free coins every ${b.intervalHours} hours.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: AppColors.muted, fontSize: 14.5),
+            ),
+            const SizedBox(height: 18),
+            if (!b.enabled)
+              const Text('Free Bonus is closed right now.',
+                  style: TextStyle(color: AppColors.muted))
+            else if (b.available)
+              AppButton(
+                label: 'Claim ${fmtInt(b.coins)} coins',
+                icon: Icons.redeem_rounded,
+                loading: _busy,
+                onPressed: _claim,
+              )
+            else if (b.claimsLeft > 0)
+              Text('Next bonus ${bonusWaitText(b.nextAvailableAt)}. ${b.claimsLeft} left today.',
+                  style: const TextStyle(color: AppColors.muted))
+            else
+              const Text('You claimed all bonuses for today. Come back tomorrow!',
+                  style: TextStyle(color: AppColors.muted)),
+          ],
+        );
+      },
     );
   }
 }
