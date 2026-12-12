@@ -117,6 +117,12 @@ class AppSettings {
   int get maxDailyCoins => _int(raw['max_daily_coins']);
   bool get spinDoubleEnabled =>
       raw.containsKey('spin_double_enabled') ? _bool(raw['spin_double_enabled']) : true;
+  bool get mysteryEnabled =>
+      raw.containsKey('mystery_enabled') ? _bool(raw['mystery_enabled']) : true;
+  bool get bonusEnabled =>
+      raw.containsKey('bonus_enabled') ? _bool(raw['bonus_enabled']) : true;
+  int get bonusCoins => _int(raw['bonus_coins'], 10);
+  int get bonusIntervalHours => _int(raw['bonus_interval_hours'], 4);
   /// Conversion is on by default; only an explicit server value turns it off.
   bool get convertEnabled => raw.containsKey('convert_enabled') ? _bool(raw['convert_enabled']) : true;
 
@@ -352,6 +358,121 @@ class SpinResult {
       );
 }
 
+class MysteryInfo {
+  MysteryInfo({required this.enabled, required this.freeLeft, required this.adLeft});
+
+  final bool enabled;
+  final int freeLeft;
+  final int adLeft;
+
+  factory MysteryInfo.fromJson(Map<String, dynamic> j) => MysteryInfo(
+        enabled: j.containsKey('enabled') ? _bool(j['enabled']) : true,
+        freeLeft: _int(j['free_left']),
+        adLeft: _int(j['ad_left']),
+      );
+
+  static MysteryInfo disabled() => MysteryInfo(enabled: false, freeLeft: 0, adLeft: 0);
+}
+
+class BonusInfo {
+  BonusInfo({
+    required this.enabled,
+    required this.coins,
+    required this.intervalHours,
+    required this.claimsLeft,
+    required this.available,
+    this.nextAvailableAt,
+  });
+
+  final bool enabled;
+  final int coins;
+  final int intervalHours;
+  final int claimsLeft;
+  final bool available;
+  final DateTime? nextAvailableAt;
+
+  factory BonusInfo.fromJson(Map<String, dynamic> j) => BonusInfo(
+        enabled: j.containsKey('enabled') ? _bool(j['enabled']) : true,
+        coins: _int(j['coins'], 10),
+        intervalHours: _int(j['interval_hours'], 4),
+        claimsLeft: _int(j['claims_left']),
+        available: _bool(j['available']),
+        nextAvailableAt: DateTime.tryParse(_str(j['next_available_at']))?.toLocal(),
+      );
+
+  static BonusInfo disabled() => BonusInfo(
+      enabled: false, coins: 10, intervalHours: 4, claimsLeft: 0, available: false);
+}
+
+class MysteryResult {
+  MysteryResult({
+    required this.prizeCoins,
+    required this.coinsEarned,
+    required this.viaAd,
+    required this.capped,
+    required this.coins,
+    required this.freeLeft,
+    required this.adLeft,
+    required this.message,
+    required this.duplicate,
+  });
+
+  final int prizeCoins;
+  final int coinsEarned;
+  final bool viaAd;
+  final bool capped;
+  final int coins;
+  final int freeLeft;
+  final int adLeft;
+  final String message;
+  final bool duplicate;
+
+  factory MysteryResult.fromJson(Map<String, dynamic> j) {
+    final left = _map(j['boxes_left']);
+    return MysteryResult(
+      prizeCoins: _int(j['prize_coins']),
+      coinsEarned: _int(j['coins_earned']),
+      viaAd: _bool(j['via_ad']),
+      capped: _bool(j['capped']),
+      coins: _int(j['coins']),
+      freeLeft: _int(left['free']),
+      adLeft: _int(left['ad']),
+      message: _str(j['message']),
+      duplicate: _bool(j['duplicate']),
+    );
+  }
+}
+
+class BonusResult {
+  BonusResult({
+    required this.coinsEarned,
+    required this.capped,
+    required this.coins,
+    required this.claimsLeft,
+    required this.message,
+    required this.duplicate,
+    this.nextAvailableAt,
+  });
+
+  final int coinsEarned;
+  final bool capped;
+  final int coins;
+  final int claimsLeft;
+  final String message;
+  final bool duplicate;
+  final DateTime? nextAvailableAt;
+
+  factory BonusResult.fromJson(Map<String, dynamic> j) => BonusResult(
+        coinsEarned: _int(j['coins_earned']),
+        capped: _bool(j['capped']),
+        coins: _int(j['coins']),
+        claimsLeft: _int(j['claims_left']),
+        message: _str(j['message']),
+        duplicate: _bool(j['duplicate']),
+        nextAvailableAt: DateTime.tryParse(_str(j['next_available_at']))?.toLocal(),
+      );
+}
+
 class Dashboard {
   Dashboard({
     required this.user,
@@ -365,6 +486,8 @@ class Dashboard {
     this.myReferralEarned = 0,
     required this.recent,
     required this.spin,
+    required this.mystery,
+    required this.bonus,
     required this.serverDate,
   });
 
@@ -379,11 +502,15 @@ class Dashboard {
   final int myReferralEarned;
   final List<Txn> recent;
   final SpinInfo spin;
+  final MysteryInfo mystery;
+  final BonusInfo bonus;
   final String serverDate;
 
   factory Dashboard.fromJson(Map<String, dynamic> j) {
     final ref = _map(j['referral']);
     final spin = j['spin'];
+    final mystery = j['mystery'];
+    final bonus = j['bonus'];
     return Dashboard(
       user: User.fromJson(_map(j['user'])),
       wallet: Wallet.fromJson(_map(j['wallet'])),
@@ -396,6 +523,8 @@ class Dashboard {
       myReferralEarned: _int(ref['my_earned']),
       recent: _list(j['recent_transactions']).map((e) => Txn.fromJson(_map(e))).toList(),
       spin: spin is Map ? SpinInfo.fromJson(_map(spin)) : SpinInfo.disabled(),
+      mystery: mystery is Map ? MysteryInfo.fromJson(_map(mystery)) : MysteryInfo.disabled(),
+      bonus: bonus is Map ? BonusInfo.fromJson(_map(bonus)) : BonusInfo.disabled(),
       serverDate: _str(j['server_date']),
     );
   }
@@ -661,6 +790,16 @@ class Api {
   /// Returns the full server response (coins_earned, doubled_total, coins, message).
   Future<Map<String, dynamic>> spinDouble(int spinId) =>
       _request('POST', 'spin_double.php', body: {'spin_id': spinId});
+
+  /// Open a Mystery Box. viaAd=true only after the rewarded video reward.
+  Future<MysteryResult> mysteryBox({required bool viaAd, required String requestKey}) async =>
+      MysteryResult.fromJson(await _request('POST', 'mystery_box.php',
+          body: {'request_key': requestKey, 'via_ad': viaAd}));
+
+  /// Claim the Free Bonus (server enforces interval + daily limit).
+  Future<BonusResult> freeBonus(String requestKey) async =>
+      BonusResult.fromJson(
+          await _request('POST', 'free_bonus.php', body: {'request_key': requestKey}));
 
   // -------------------------------------------------------------------
   // Money
