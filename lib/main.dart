@@ -21,7 +21,12 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  unawaited(MobileAds.instance.initialize()); // rewarded video ads; do not block startup
+  // Ads init after first frame, guarded: an ads failure must never crash startup
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    try {
+      await MobileAds.instance.initialize();
+    } catch (_) {}
+  });
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
