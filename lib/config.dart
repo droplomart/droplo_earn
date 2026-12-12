@@ -1,17 +1,17 @@
-/// DROPLO EARN — অ্যাপের স্থির মান। এখানে কোনো গোপন তথ্য নেই।
+/// DROPLO EARN — fixed app values. No secrets here.
 class AppConfig {
   AppConfig._();
 
-  /// সব API এই ঠিকানার নিচে (শেষে / আছে)
+  /// All API calls live under this address (trailing / included)
   static const String apiBase = 'https://earn.droplomart.com/api/';
 
   static const String appName = 'DROPLO EARN';
   static const String versionName = '1.0.0';
 
-  /// GitHub Actions বিল্ডের সময় --dart-define=BUILD_NUMBER=... দিয়ে বসায়।
-  /// সার্ভারের min_app_version এর সাথে তুলনা হবে।
+  /// Set at build time by GitHub Actions via --dart-define=BUILD_NUMBER=...
+  /// Compared against the server's min_app_version.
   static const int buildNumber = int.fromEnvironment('BUILD_NUMBER', defaultValue: 1);
 
-  /// প্রতিটা API কলের সর্বোচ্চ অপেক্ষা
+  /// Longest wait for any single API call
   static const Duration timeout = Duration(seconds: 20);
 }

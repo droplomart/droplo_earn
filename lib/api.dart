@@ -10,17 +10,17 @@ import 'package:uuid/uuid.dart';
 import 'config.dart';
 
 // =====================================================================
-// এরর
+// Errors
 // =====================================================================
 
-/// API থেকে আসা যেকোনো সমস্যা। message সবসময় ইউজারকে দেখানোর মতো বাংলা।
+/// Any problem coming from the API. message is always user-facing English.
 class ApiException implements Exception {
   ApiException(this.message, {this.status = 0, this.code, this.field, this.data = const {}});
 
   final String message;
-  final int status;       // HTTP status (0 = নেটওয়ার্ক সমস্যা)
-  final String? code;     // সার্ভারের code, যেমন daily_limit, pending_exists
-  final String? field;    // কোন ঘরে ভুল (ফর্মের জন্য)
+  final int status;       // HTTP status (0 = network problem)
+  final String? code;     // server code, e.g. daily_limit, pending_exists
+  final String? field;    // which field is wrong (for forms)
   final Map<String, dynamic> data;
 
   bool get isNetwork => status == 0;
@@ -32,7 +32,7 @@ class ApiException implements Exception {
 }
 
 // =====================================================================
-// মডেল — সার্ভারের JSON থেকে নিরাপদে পড়া (ভুল টাইপ এলে ক্র্যাশ নয়)
+// Models — read server JSON safely (wrong types must not crash)
 // =====================================================================
 
 int _int(dynamic v, [int d = 0]) {
@@ -50,13 +50,14 @@ Map<String, dynamic> _map(dynamic v) => v is Map ? Map<String, dynamic>.from(v) 
 List<dynamic> _list(dynamic v) => v is List ? v : const [];
 
 class User {
-  User({required this.id, required this.name, required this.phone, this.email, required this.referCode});
+  User({required this.id, required this.name, required this.phone, this.email, required this.referCode, this.countryCode = 'BD'});
 
   final int id;
   final String name;
   final String phone;
   final String? email;
   final String referCode;
+  final String countryCode; // ISO2, e.g. BD, US
 
   factory User.fromJson(Map<String, dynamic> j) => User(
         id: _int(j['id']),
@@ -64,10 +65,11 @@ class User {
         phone: _str(j['phone']),
         email: _strN(j['email']),
         referCode: _str(j['refer_code']),
+        countryCode: _str(j['country_code']).isEmpty ? 'BD' : _str(j['country_code']).toUpperCase(),
       );
 }
 
-/// টাকার মান string হিসেবে রাখা হয় ("125.50") — হিসাব সব সার্ভারে।
+/// Cash values (USD) are kept as strings ("125.50") — all math is server-side.
 class Wallet {
   Wallet({
     required this.coins,
@@ -90,21 +92,21 @@ class Wallet {
         cashAvailable: _str(j['cash_available'], '0.00'),
         cashHeld: _str(j['cash_held'], '0.00'),
         cashPaid: _str(j['cash_paid'], '0.00'),
-        currency: _str(j['currency'], 'BDT'),
+        currency: _str(j['currency'], 'USD'),
         todayCoins: _int(j['today_coins']),
       );
 
   static Wallet empty() =>
-      Wallet(coins: 0, cashAvailable: '0.00', cashHeld: '0.00', cashPaid: '0.00', currency: 'BDT');
+      Wallet(coins: 0, cashAvailable: '0.00', cashHeld: '0.00', cashPaid: '0.00', currency: 'USD');
 }
 
-/// সার্ভারের public settings
+/// The server's public settings
 class AppSettings {
   AppSettings(this.raw);
   final Map<String, dynamic> raw;
 
   String get appName => _str(raw['app_name'], AppConfig.appName);
-  String get currency => _str(raw['currency'], 'BDT');
+  String get currency => _str(raw['currency'], 'USD');
   String get notice => _str(raw['notice']);
   int get minAppVersion => _int(raw['min_app_version'], 1);
   int get signupBonus => _int(raw['signup_bonus_coins']);
@@ -113,13 +115,49 @@ class AppSettings {
   int get referralUnlockCoins => _int(raw['referral_unlock_coins'], 500);
   int get dailyCheckinCoins => _int(raw['daily_checkin_coins']);
   int get maxDailyCoins => _int(raw['max_daily_coins']);
-  bool get convertEnabled => _bool(raw['convert_enabled']);
-  int get coinsPerTaka => _int(raw['coins_per_taka'], 100);
-  int get minConvertCoins => _int(raw['min_convert_coins']);
+  /// Conversion is on by default; only an explicit server value turns it off.
+  bool get convertEnabled => raw.containsKey('convert_enabled') ? _bool(raw['convert_enabled']) : true;
+
+  /// Coins that make $1 when converting (default 5,000 coins = $1.00).
+  int get coinsPerUsdConvert {
+    final v = _int(raw['coins_per_usd_convert'], 5000);
+    return v > 0 ? v : 5000;
+  }
+
+  int get minConvertCoins {
+    final v = _int(raw['min_convert_coins'], 5000);
+    return v > 0 ? v : 5000;
+  }
+
   bool get withdrawEnabled => _bool(raw['withdraw_enabled']);
-  List<String> get withdrawMethods => _list(raw['withdraw_methods']).map((e) => e.toString()).toList();
-  int get minWithdraw => _int(raw['min_withdraw']);
-  int get maxWithdraw => _int(raw['max_withdraw']);
+
+  /// e.g. ["paypal", "binance", "bitcoin"]. If the key is missing entirely
+  /// (older server), fall back to all three; an explicit empty list stays empty.
+  List<String> get withdrawMethods {
+    final v = raw['withdraw_methods'];
+    if (v is! List) return const ['paypal', 'binance', 'bitcoin'];
+    return v.map((e) => e.toString().trim().toLowerCase()).where((e) => e.isNotEmpty).toList();
+  }
+
+  /// Minimum withdrawal per method, in whole USD: {paypal: 20, binance: 5, bitcoin: 50}.
+  /// Server values (ints or numeric strings) override these defaults per method.
+  Map<String, int> get withdrawMethodMins {
+    final mins = <String, int>{'paypal': 20, 'binance': 5, 'bitcoin': 50};
+    final v = raw['withdraw_method_mins'];
+    if (v is Map) {
+      v.forEach((k, value) {
+        final n = _int(value);
+        if (n > 0) mins[k.toString().trim().toLowerCase()] = n;
+      });
+    }
+    return mins;
+  }
+
+  /// Maximum single withdrawal in whole USD (default $500).
+  int get maxWithdraw {
+    final v = _int(raw['max_withdraw'], 500);
+    return v > 0 ? v : 500;
+  }
   String get withdrawFeePercent => _str(raw['withdraw_fee_percent'], '0');
   String get supportTelegram => _str(raw['support_telegram']);
   String get privacyUrl => _str(raw['privacy_url']);
@@ -152,7 +190,7 @@ class TaskItem {
   final int minSeconds;
   final bool completed;
 
-  /// অ্যাপ থেকে সরাসরি ক্লেইম করা যায় কিনা (সার্ভারের নিয়মের সাথে মিল)
+  /// Whether it can be claimed directly in the app (mirrors server rules)
   bool get claimable => type == 'checkin' || type == 'link';
 
   factory TaskItem.fromJson(Map<String, dynamic> j) => TaskItem(
@@ -184,7 +222,7 @@ class Txn {
   final int id;
   final String walletType;   // coin, cash
   final String direction;    // credit, debit
-  final String amount;       // কয়েন হলে "50", টাকা হলে "10.00"
+  final String amount;       // coins: "50", cash (USD): "10.00"
   final String balanceAfter;
   final String source;
   final String? note;
@@ -193,7 +231,7 @@ class Txn {
   bool get isCoin => walletType == 'coin';
   bool get isCredit => direction == 'credit';
 
-  /// withdraw_paid ব্যালেন্স কমায় না (held থেকে পাঠানো) — তালিকায় "পাঠানো হয়েছে ✓" দেখাতে হবে
+  /// withdraw_paid does not reduce the balance (paid from held) — list shows "Sent ✓"
   bool get isPayoutInfo => source == 'withdraw_paid';
 
   factory Txn.fromJson(Map<String, dynamic> j) => Txn(
@@ -227,7 +265,7 @@ class Withdrawal {
   final String amount;
   final String fee;
   final String netAmount;
-  final String method;        // bkash, nagad, rocket
+  final String method;        // paypal, binance, bitcoin
   final String accountNumber;
   final String status;        // pending, approved, paid, rejected
   final String? payoutTxnId;
@@ -257,7 +295,7 @@ class SpinInfo {
   final int dailyLimit;
   final int usedToday;
   final int leftToday;
-  final List<int> segments; // চাকার ঘরের কয়েন, ক্রম অনুযায়ী
+  final List<int> segments; // wheel segment coin values, in order
 
   factory SpinInfo.fromJson(Map<String, dynamic> j) => SpinInfo(
         enabled: _bool(j['enabled']),
@@ -382,7 +420,7 @@ class WalletPage {
   }
 }
 
-/// লগইন/রেজিস্টারের ফল
+/// Login/register result
 class AuthResult {
   AuthResult(this.user, this.wallet, this.message, {this.referralBonus = false});
   final User user;
@@ -392,7 +430,7 @@ class AuthResult {
 }
 
 // =====================================================================
-// API ক্লায়েন্ট
+// API client
 // =====================================================================
 
 class Api {
@@ -411,7 +449,7 @@ class Api {
   String? _token;
   late String _deviceId;
 
-  /// লগইন অবস্থা। false হলে main.dart লগইন স্ক্রিনে পাঠায়।
+  /// Login state. When false, main.dart sends the user to the login screen.
   final ValueNotifier<bool> loggedIn = ValueNotifier<bool>(false);
 
   bool get hasToken => _token != null;
@@ -419,13 +457,13 @@ class Api {
   bool get onboarded => _prefs.getBool(_kOnboarded) ?? false;
   Future<void> setOnboarded() => _prefs.setBool(_kOnboarded, true);
 
-  /// অ্যাপ চালুর সময় একবার
+  /// Once, at app startup
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     _token = _prefs.getString(_kToken);
 
-    // device_id: প্রথমবার একটা র‍্যান্ডম আইডি বানিয়ে রাখা হয়।
-    // (অ্যাপ মুছে আবার ইনস্টল বা "Clear data" করলে নতুন আইডি হবে — জেনে রাখা দরকার)
+    // device_id: a random id is generated and stored on first run.
+    // (Reinstalling or "Clear data" creates a new id — worth knowing)
     final saved = _prefs.getString(_kDevice);
     if (saved != null && RegExp(r'^[A-Za-z0-9._:\-]{8,100}$').hasMatch(saved)) {
       _deviceId = saved;
@@ -437,8 +475,8 @@ class Api {
     loggedIn.value = _token != null;
   }
 
-  /// টাকা/স্পিনের প্রতিটা নতুন অনুরোধের জন্য নতুন key।
-  /// নেটওয়ার্ক ফেইলে আবার পাঠালে একই key ব্যবহার করুন।
+  /// A fresh key for each new money/spin request.
+  /// Reuse the same key when retrying after a network failure.
   String newRequestKey() => _uuid.v4();
 
   Future<void> _saveToken(String token) async {
@@ -454,7 +492,7 @@ class Api {
   }
 
   // -------------------------------------------------------------------
-  // মূল রিকোয়েস্ট
+  // Core request
   // -------------------------------------------------------------------
 
   Future<Map<String, dynamic>> _request(
@@ -483,13 +521,13 @@ class Api {
           : _client.post(uri, headers: headers, body: jsonEncode(body ?? const {}));
       res = await future.timeout(AppConfig.timeout);
     } on TimeoutException {
-      throw ApiException('সার্ভার সাড়া দিচ্ছে না। একটু পর আবার চেষ্টা করুন।');
+      throw ApiException('The server is not responding. Please try again in a moment.');
     } on SocketException {
-      throw ApiException('ইন্টারনেট সংযোগ নেই। সংযোগ দেখে আবার চেষ্টা করুন।');
+      throw ApiException('No internet connection. Check your connection and try again.');
     } on http.ClientException {
-      throw ApiException('ইন্টারনেট সংযোগে সমস্যা। আবার চেষ্টা করুন।');
+      throw ApiException('Internet connection problem. Please try again.');
     } on HandshakeException {
-      throw ApiException('নিরাপদ সংযোগ তৈরি হয়নি। ফোনের তারিখ-সময় ঠিক আছে কিনা দেখুন।');
+      throw ApiException('Could not make a secure connection. Check your phone date and time.');
     }
 
     Map<String, dynamic> data;
@@ -497,7 +535,7 @@ class Api {
       final decoded = jsonDecode(utf8.decode(res.bodyBytes));
       data = decoded is Map ? Map<String, dynamic>.from(decoded) : <String, dynamic>{};
     } catch (_) {
-      // HTML পেজ (যেমন হোস্টিংয়ের bot-check) বা ভাঙা উত্তর
+      // HTML page (e.g. hosting bot-check) or a broken response
       data = <String, dynamic>{};
     }
 
@@ -508,16 +546,16 @@ class Api {
 
     if (res.statusCode == 401 && auth) {
       await _clearSession();
-      throw ApiException(serverMsg ?? 'সেশন শেষ, আবার লগইন করুন।', status: 401, data: data);
+      throw ApiException(serverMsg ?? 'Session expired. Please sign in again.', status: 401, data: data);
     }
     if (res.statusCode == 503) {
-      throw ApiException(serverMsg ?? 'সার্ভারের কাজ চলছে, কিছুক্ষণ পর আবার চেষ্টা করুন।', status: 503, data: data);
+      throw ApiException(serverMsg ?? 'Server maintenance in progress. Please try again shortly.', status: 503, data: data);
     }
 
     throw ApiException(
       serverMsg ?? (data.isEmpty
-          ? 'সার্ভার থেকে সঠিক উত্তর আসেনি (${res.statusCode})। একটু পর আবার চেষ্টা করুন।'
-          : 'কিছু একটা ভুল হয়েছে (${res.statusCode})।'),
+          ? 'The server sent an invalid response (${res.statusCode}). Please try again in a moment.'
+          : 'Something went wrong (${res.statusCode}).'),
       status: res.statusCode,
       code: data['code'] is String ? data['code'] as String : null,
       field: data['field'] is String ? data['field'] as String : null,
@@ -526,7 +564,7 @@ class Api {
   }
 
   // -------------------------------------------------------------------
-  // অ্যাকাউন্ট
+  // Account
   // -------------------------------------------------------------------
   Future<AuthResult> register({
     required String name,
@@ -534,11 +572,13 @@ class Api {
     required String password,
     String? email,
     String? referCode,
+    String countryCode = 'BD',
   }) async {
     final d = await _request('POST', 'register.php', auth: false, body: {
       'name': name,
       'phone': phone,
       'password': password,
+      'country_code': countryCode,
       if (email != null && email.isNotEmpty) 'email': email,
       if (referCode != null && referCode.isNotEmpty) 'refer_code': referCode,
       'device_id': _deviceId,
@@ -562,26 +602,26 @@ class Api {
     return AuthResult(User.fromJson(_map(d['user'])), Wallet.fromJson(_map(d['wallet'])), _str(d['message']));
   }
 
-  /// সার্ভারে টোকেন মোছার চেষ্টা করে; নেট না থাকলেও ফোন থেকে লগআউট হবে
+  /// Tries to revoke the token on the server; logs out on the phone either way
   Future<void> logout() async {
     try {
       if (_token != null) {
         await _request('POST', 'logout.php', body: const {});
       }
     } catch (_) {
-      // উপেক্ষা — ফোনের সেশন মুছলেই যথেষ্ট
+      // Ignore — clearing the local session is enough
     }
     await _clearSession();
   }
 
   // -------------------------------------------------------------------
-  // ডাটা
+  // Data
   // -------------------------------------------------------------------
-  /// অফারওয়ালের সাইন করা entry link (সার্ভার বানিয়ে দেয়)
+  /// Signed offerwall entry link (built by the server)
   Future<String> offerwallLink(String network) async {
     final d = await _request('GET', 'offerwall_link.php', query: {'network': network});
     final url = d['url'];
-    if (url is! String || url.isEmpty) throw ApiException('অফার লিংক পাওয়া যায়নি। পরে আবার চেষ্টা করুন।');
+    if (url is! String || url.isEmpty) throw ApiException('Offer link not available. Please try again later.');
     return url;
   }
 
@@ -596,10 +636,10 @@ class Api {
   }
 
   // -------------------------------------------------------------------
-  // আয়
+  // Earn
   // -------------------------------------------------------------------
 
-  /// ফেরত: সার্ভারের পুরো উত্তর (coins_earned, coins, today_coins, message)
+  /// Returns the full server response (coins_earned, coins, today_coins, message)
   Future<Map<String, dynamic>> claimTask(int taskId) =>
       _request('POST', 'claim_task.php', body: {'task_id': taskId});
 
@@ -607,14 +647,14 @@ class Api {
       SpinResult.fromJson(await _request('POST', 'spin.php', body: {'request_key': requestKey}));
 
   // -------------------------------------------------------------------
-  // টাকা
+  // Money
   // -------------------------------------------------------------------
 
-  /// ফেরত: coins_converted, cash_received, wallet, duplicate, message
+  /// Returns: coins_converted, cash_received, wallet, duplicate, message
   Future<Map<String, dynamic>> convert({required int coins, required String requestKey}) =>
       _request('POST', 'convert.php', body: {'coins': coins, 'request_key': requestKey});
 
-  /// ফেরত: withdrawal, wallet, duplicate, message
+  /// Returns: withdrawal, wallet, duplicate, message
   Future<Map<String, dynamic>> withdraw({
     required String amount,
     required String method,
@@ -629,5 +669,5 @@ class Api {
       });
 }
 
-/// সার্ভারের উত্তর থেকে Wallet বের করা (convert/withdraw-এর পর)
+/// Extract the Wallet from a server response (after convert/withdraw)
 Wallet walletFrom(Map<String, dynamic> d) => Wallet.fromJson(_map(d['wallet']));

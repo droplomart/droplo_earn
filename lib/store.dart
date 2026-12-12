@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'theme.dart';
 
-/// Home, Earn আর Spin — তিনটা স্ক্রিনই একই dashboard তথ্য দেখায়।
-/// তাই তথ্য এক জায়গায় রাখা হয়: একবার লোড, সবাই দেখে, একটা বদলালে সবখানে আপডেট।
+/// Home, Earn and Spin all show the same dashboard data.
+/// So it lives in one place: loaded once, seen by all, updated everywhere.
 class DashboardStore extends ChangeNotifier {
   DashboardStore._();
   static final DashboardStore I = DashboardStore._();
@@ -15,10 +15,10 @@ class DashboardStore extends ChangeNotifier {
   DateTime? _loadedAt;
   Future<void>? _inflight;
 
-  /// কোন টাস্ক এখন ক্লেইম হচ্ছে (ডাবল-ট্যাপ আটকাতে)
+  /// Which tasks are being claimed right now (prevents double-taps)
   final Set<int> claiming = <int>{};
 
-  /// link টাস্ক কখন খোলা হয়েছিল (min_seconds গোনার জন্য)
+  /// When a link task was opened (to count min_seconds)
   final Map<int, DateTime> linkStarted = <int, DateTime>{};
 
   TaskItem? get checkinTask {
@@ -30,12 +30,12 @@ class DashboardStore extends ChangeNotifier {
     return null;
   }
 
-  /// একসাথে কয়েকবার ডাকলেও সার্ভারে একটাই রিকোয়েস্ট যাবে
+  /// Even if called several times at once, only one request goes to the server
   Future<void> refresh() {
     return _inflight ??= _load().whenComplete(() => _inflight = null);
   }
 
-  /// ট্যাবে ফিরলে — শেষ লোড পুরোনো হলে তবেই
+  /// When returning to a tab — only if the last load is stale
   void refreshIfStale([Duration maxAge = const Duration(seconds: 15)]) {
     final t = _loadedAt;
     if (t == null || DateTime.now().difference(t) > maxAge) refresh();
@@ -51,14 +51,14 @@ class DashboardStore extends ChangeNotifier {
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
-      error = 'তথ্য লোড করা যায়নি। আবার চেষ্টা করুন।';
+      error = 'Could not load your data. Please try again.';
     } finally {
       loading = false;
       notifyListeners();
     }
   }
 
-  /// লগআউটের সময় সব মুছে ফেলা
+  /// Clear everything on logout
   void clear() {
     data = null;
     error = null;
@@ -73,7 +73,7 @@ class DashboardStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// link টাস্কে ক্লেইমের আগে আর কত সেকেন্ড বাকি (না খোলা হলে null)
+  /// Seconds left before a link task can be claimed (null if not opened)
   int? secondsLeft(TaskItem t) {
     final start = linkStarted[t.id];
     if (start == null) return null;
@@ -81,7 +81,7 @@ class DashboardStore extends ChangeNotifier {
     return left > 0 ? left : 0;
   }
 
-  /// টাস্ক ক্লেইম — সার্ভারের বাংলা বার্তা দেখায়, তারপর তথ্য রিফ্রেশ
+  /// Claim a task — shows the server message, then refreshes data
   Future<void> claim(BuildContext context, TaskItem task) async {
     if (claiming.contains(task.id)) return;
     claiming.add(task.id);
@@ -90,7 +90,7 @@ class DashboardStore extends ChangeNotifier {
       final r = await Api.I.claimTask(task.id);
       linkStarted.remove(task.id);
       if (context.mounted) {
-        showSnack(context, (r['message'] ?? 'কয়েন যোগ হয়েছে').toString());
+        showSnack(context, (r['message'] ?? 'Coins added').toString());
       }
     } on ApiException catch (e) {
       if (e.code == 'already_claimed') linkStarted.remove(task.id);
@@ -104,7 +104,7 @@ class DashboardStore extends ChangeNotifier {
 }
 
 // =====================================================================
-// ছোট সাহায্যকারী (কয়েকটা স্ক্রিনে লাগে)
+// Small helpers (used by several screens)
 // =====================================================================
 
 /// 12345 → "12,345"
@@ -130,33 +130,33 @@ String fmtDate(String raw) {
 String sourceLabel(String source) {
   switch (source) {
     case 'signup':
-      return 'সাইনআপ বোনাস';
+      return 'Signup bonus';
     case 'task':
-      return 'টাস্ক';
+      return 'Task';
     case 'checkin':
-      return 'ডেইলি চেক-ইন';
+      return 'Daily check-in';
     case 'referral':
-      return 'রেফারেল বোনাস';
+      return 'Referral bonus';
     case 'spin':
       return 'Lucky Spin';
     case 'convert':
-      return 'কয়েন → টাকা';
+      return 'Coins \u2192 USD';
     case 'withdraw_hold':
-      return 'উইথড্র অনুরোধ';
+      return 'Withdrawal request';
     case 'withdraw_release':
-      return 'উইথড্র বাতিল — টাকা ফেরত';
+      return 'Withdrawal cancelled — refunded';
     case 'withdraw_paid':
-      return 'উইথড্র পাঠানো হয়েছে';
+      return 'Withdrawal sent';
     case 'admin_adjust':
-      return 'অ্যাডমিন সংশোধন';
+      return 'Admin adjustment';
     case 'offerwall':
-      return 'অফার';
+      return 'Offer';
     default:
       return source;
   }
 }
 
-/// প্রথমবার লোড না হলে: ঘুরন্ত চিহ্ন বা এরর + আবার চেষ্টা
+/// If the first load has not finished: spinner, or error + retry
 class LoadOrError extends StatelessWidget {
   const LoadOrError({super.key, required this.store});
   final DashboardStore store;
@@ -176,7 +176,7 @@ class LoadOrError extends StatelessWidget {
             const SizedBox(height: 16),
             SizedBox(
               width: 200,
-              child: AppButton(label: 'আবার চেষ্টা', icon: Icons.refresh_rounded, onPressed: store.refresh),
+              child: AppButton(label: 'Try again', icon: Icons.refresh_rounded, onPressed: store.refresh),
             ),
           ],
         ),

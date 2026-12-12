@@ -13,7 +13,7 @@ import 'screens/wallet.dart';
 import 'store.dart';
 import 'theme.dart';
 
-/// সব স্ক্রিন থেকে নেভিগেশনের জন্য (সেশন শেষ হলে লগইনে পাঠাতে)
+/// For navigation from any screen (send to login when the session ends)
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
@@ -48,10 +48,10 @@ class _DroploEarnAppState extends State<DroploEarnApp> {
     super.dispose();
   }
 
-  /// টোকেন বাতিল হলে (401 বা লগআউট) যেকোনো স্ক্রিন থেকে লগইনে
+  /// When the token is revoked (401 or logout), go to login from any screen
   void _onAuthChanged() {
     if (Api.I.loggedIn.value) return;
-    DashboardStore.I.clear(); // আগের ইউজারের তথ্য মুছে ফেলা
+    DashboardStore.I.clear(); // wipe the previous user's data
     navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
@@ -134,7 +134,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                 children: [
                   const AppLogo(size: 210),
                   const SizedBox(height: 14),
-                  const Text('কাজ করুন, কয়েন জিতুন', style: TextStyle(color: AppColors.muted)),
+                  const Text('Do tasks, earn coins', style: TextStyle(color: AppColors.muted)),
                 ],
               ),
             ),
@@ -145,7 +145,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 }
 
-/// অ্যাপের লোগো (assets/logo.png)
+/// App logo (assets/logo.png)
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 72});
   final double size;
@@ -168,7 +168,7 @@ class AppLogo extends StatelessWidget {
 }
 
 // =====================================================================
-// Onboarding (শুধু প্রথমবার)
+// Onboarding (first run only)
 // =====================================================================
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -184,14 +184,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _slides = [
     (
       icon: Icons.task_alt_rounded,
-      title: 'ছোট কাজ, সত্যিকারের কয়েন',
-      text: 'প্রতিদিন চেক-ইন, সহজ টাস্ক আর Lucky Spin — প্রতিটায় কয়েন জমবে আপনার ওয়ালেটে।',
+      title: 'Small tasks, real coins',
+      text: 'Daily check-in, easy tasks and Lucky Spin — every one adds coins to your wallet.',
       gradient: AppColors.primary,
     ),
     (
       icon: Icons.account_balance_wallet_rounded,
-      title: 'bKash / Nagad-এ টাকা তুলুন',
-      text: 'যথেষ্ট ব্যালেন্স হলে উইথড্র দিন — যাচাই শেষে টাকা সরাসরি আপনার নম্বরে।',
+      title: 'Withdraw to PayPal, Binance or Bitcoin',
+      text: 'Convert 5,000 coins to \$1. Once your balance is enough, withdraw — after review the money goes straight to your account.',
       gradient: AppColors.money,
     ),
   ];
@@ -219,7 +219,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 onPressed: () => _finish(const LoginScreen()),
-                child: const Text('এড়িয়ে যান', style: TextStyle(color: AppColors.muted)),
+                child: const Text('Skip', style: TextStyle(color: AppColors.muted)),
               ),
             ),
             Expanded(
@@ -279,9 +279,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
               child: last
-                  ? AppButton(label: 'শুরু করুন', icon: Icons.rocket_launch_rounded, onPressed: () => _finish(const RegisterScreen()))
+                  ? AppButton(label: 'Get started', icon: Icons.bolt_rounded, onPressed: () => _finish(const RegisterScreen()))
                   : AppButton(
-                      label: 'পরের',
+                      label: 'Next',
                       icon: Icons.arrow_forward_rounded,
                       onPressed: () => _page.nextPage(duration: const Duration(milliseconds: 350), curve: Curves.easeOut),
                     ),
@@ -289,8 +289,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             TextButton(
               onPressed: () => _finish(const LoginScreen()),
               child: const Text.rich(TextSpan(children: [
-                TextSpan(text: 'আগেই একাউন্ট আছে? ', style: TextStyle(color: AppColors.muted)),
-                TextSpan(text: 'সাইন ইন', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+                TextSpan(text: 'Already have an account? ', style: TextStyle(color: AppColors.muted)),
+                TextSpan(text: 'Sign in', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
               ])),
             ),
             const SizedBox(height: 12),
@@ -302,7 +302,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 // =====================================================================
-// ৫ ট্যাবের কাঠামো
+// Five-tab shell
 // =====================================================================
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
@@ -315,14 +315,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
 
   static const _tabs = [
-    (icon: Icons.home_outlined, active: Icons.home_rounded, label: 'হোম'),
-    (icon: Icons.monetization_on_outlined, active: Icons.monetization_on_rounded, label: 'আয়'),
-    (icon: Icons.account_balance_wallet_outlined, active: Icons.account_balance_wallet_rounded, label: 'ওয়ালেট'),
-    (icon: Icons.group_add_outlined, active: Icons.group_add_rounded, label: 'ইনভাইট'),
-    (icon: Icons.person_outline_rounded, active: Icons.person_rounded, label: 'প্রোফাইল'),
+    (icon: Icons.home_outlined, active: Icons.home_rounded, label: 'Home'),
+    (icon: Icons.monetization_on_outlined, active: Icons.monetization_on_rounded, label: 'Earn'),
+    (icon: Icons.account_balance_wallet_outlined, active: Icons.account_balance_wallet_rounded, label: 'Wallet'),
+    (icon: Icons.group_add_outlined, active: Icons.group_add_rounded, label: 'Invite'),
+    (icon: Icons.person_outline_rounded, active: Icons.person_rounded, label: 'Profile'),
   ];
 
-  /// ওয়ালেট ট্যাবে ফিরলে এটা বাড়ে → ওয়ালেট নিজের তথ্য রিফ্রেশ করে
+  /// Bumped when returning to the Wallet tab -> wallet refreshes its data
   final ValueNotifier<int> _walletTick = ValueNotifier<int>(0);
 
   late final List<Widget> _pages = [
@@ -347,7 +347,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  /// লিংক টাস্ক শেষে বা অন্য অ্যাপ থেকে ফিরলে তথ্য রিফ্রেশ
+  /// Refresh data after a link task or when returning from another app
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) DashboardStore.I.refreshIfStale(const Duration(seconds: 5));
@@ -356,7 +356,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _openTab(int i) {
     setState(() => _tab = i);
     if (i == 2) {
-      _walletTick.value++; // ওয়ালেট নিজেই ঠিক করবে রিফ্রেশ লাগবে কিনা
+      _walletTick.value++; // the wallet decides itself whether to refresh
     } else {
       DashboardStore.I.refreshIfStale();
     }

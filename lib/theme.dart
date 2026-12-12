@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// DROPLO EARN — রঙ, থিম আর বারবার লাগে এমন ছোট উইজেট।
+/// DROPLO EARN — colors, theme and small reusable widgets.
 ///
-/// Flutter-এর component theme ক্লাসগুলো (CardTheme, InputDecorationTheme ইত্যাদি)
-/// ভার্সন বদলের সাথে নাম বদলায়, তাই এখানে সেগুলো ব্যবহার না করে নিজের
-/// উইজেট (AppCard, AppButton, appInput) বানানো হয়েছে — যেকোনো stable Flutter-এ চলবে।
+/// Flutter's component theme classes (CardTheme, InputDecorationTheme, etc.)
+/// change names between versions, so instead of using them we build our own
+/// widgets (AppCard, AppButton, appInput) — they work on any stable Flutter.
 class AppColors {
   AppColors._();
 
@@ -19,12 +19,12 @@ class AppColors {
 
   static const Color cyan = Color(0xFF22D3EE);
   static const Color teal = Color(0xFF14B8A6);
-  static const Color green = Color(0xFF22C55E); // শুধু টাকা / Withdraw
+  static const Color green = Color(0xFF22C55E); // money / Withdraw only
   static const Color red = Color(0xFFEF4444);
   static const Color amber = Color(0xFFF59E0B);
-  static const Color purple = Color(0xFFA78BFA); // ব্যানার / চাকা
+  static const Color purple = Color(0xFFA78BFA); // banner / wheel
 
-  static const Color onAccent = Color(0xFF06101F); // সায়ান/সবুজের উপর লেখা
+  static const Color onAccent = Color(0xFF06101F); // text on cyan/green
 
   static const LinearGradient primary = LinearGradient(
     colors: [cyan, teal],
@@ -82,7 +82,7 @@ class AppTheme {
   }
 }
 
-/// ইনপুট ঘরের একই স্টাইল
+/// Shared input field style
 InputDecoration appInput({
   required String label,
   String? hint,
@@ -114,7 +114,7 @@ InputDecoration appInput({
   );
 }
 
-/// গোল কোণার কার্ড
+/// Rounded-corner card
 class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
@@ -155,7 +155,7 @@ class AppCard extends StatelessWidget {
   }
 }
 
-/// গ্রেডিয়েন্ট বাটন। loading = true হলে চাপা যায় না, ঘুরন্ত চিহ্ন দেখায়।
+/// Gradient button. When loading = true it cannot be tapped and shows a spinner.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -167,7 +167,7 @@ class AppButton extends StatelessWidget {
     this.height = 54,
   });
 
-  /// সবুজ — শুধু টাকা সংক্রান্ত বাটনে
+  /// Green — money buttons only
   const AppButton.money({
     super.key,
     required this.label,
@@ -231,7 +231,7 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// লাল এরর বক্স (সার্ভারের বাংলা বার্তা দেখানোর জন্য)
+/// Red error box (for showing server messages)
 class ErrorBox extends StatelessWidget {
   const ErrorBox(this.message, {super.key});
   final String message;
@@ -258,7 +258,7 @@ class ErrorBox extends StatelessWidget {
   }
 }
 
-/// নিচে ছোট বার্তা
+/// Small message at the bottom
 void showSnack(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -275,7 +275,7 @@ void showSnack(BuildContext context, String message, {bool error = false}) {
     );
 }
 
-/// কয়েনের চিহ্ন (ছোট গোল সোনালি)
+/// Coin icon (small golden circle)
 class CoinIcon extends StatelessWidget {
   const CoinIcon({super.key, this.size = 22});
   final double size;

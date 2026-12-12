@@ -1,43 +1,59 @@
-/// টাকার হিসাব পয়সায় (পূর্ণসংখ্যা) — শুধু স্ক্রিনে "পাবেন ৳X" দেখানোর জন্য।
-/// আসল হিসাব সবসময় সার্ভারে হয়; এখানের নিয়ম সার্ভারের money.php-র সাথে মিল রাখা।
+/// USD money math in cents (integers) — only for showing "You will get $X"
+/// on screen. Real accounting always happens on the server; the rules here
+/// mirror the server's money.php. Coin rate: 5,000 coins = $1.00 by default
+/// (the live rate comes from server config, see AppSettings).
 
 final RegExp _amountRe = RegExp(r'^(\d{1,9})(?:\.(\d{1,2}))?$');
 
-/// "150", "150.5", "150.50" → পয়সা (15000, 15050, 15050)। ভুল হলে null।
-int? parsePaisa(String raw) {
+/// "20", "20.5", "20.50" -> cents (2000, 2050, 2050). Null if invalid.
+int? parseUsdCents(String raw) {
   final m = _amountRe.firstMatch(raw.trim());
   if (m == null) return null;
   final frac = (m.group(2) ?? '').padRight(2, '0');
   return int.parse(m.group(1)!) * 100 + int.parse(frac);
 }
 
-/// পয়সা → "1,234.50"
-String paisaToStr(int p) {
-  final neg = p < 0;
-  final a = p.abs();
-  final taka = (a ~/ 100).toString();
+/// Cents -> "1,234.50"
+String centsToStr(int c) {
+  final neg = c < 0;
+  final a = c.abs();
+  final dollars = (a ~/ 100).toString();
   final b = StringBuffer(neg ? '-' : '');
-  for (var i = 0; i < taka.length; i++) {
-    if (i > 0 && (taka.length - i) % 3 == 0) b.write(',');
-    b.write(taka[i]);
+  for (var i = 0; i < dollars.length; i++) {
+    if (i > 0 && (dollars.length - i) % 3 == 0) b.write(',');
+    b.write(dollars[i]);
   }
   b.write('.');
   b.write((a % 100).toString().padLeft(2, '0'));
   return b.toString();
 }
 
-/// "1.5" (%) → 150 basis point। ভুল হলে 0।
+/// Cents -> "$1,234.50" (negative: "-$1.50")
+String formatUsd(int cents) =>
+    cents < 0 ? '-\$${centsToStr(-cents)}' : '\$${centsToStr(cents)}';
+
+/// Server amount string ("125.50") -> "$125.50". Falls back to "$<raw>"
+/// if the server ever sends something unparseable.
+String formatUsdString(String raw) {
+  final cents = parseUsdCents(raw);
+  return cents == null ? '\$$raw' : formatUsd(cents);
+}
+
+/// "1.5" (%) -> 150 basis points. 0 if invalid.
 int percentToBp(String raw) {
   final m = RegExp(r'^(\d{1,3})(?:\.(\d{1,2}))?$').firstMatch(raw.trim());
   if (m == null) return 0;
   return int.parse(m.group(1)!) * 100 + int.parse((m.group(2) ?? '').padRight(2, '0'));
 }
 
-/// ফি — সার্ভারের মতো উপরের দিকে গোল
-int feePaisa(int amountP, int bp) => (amountP * bp + 9999) ~/ 10000;
+/// Fee — rounded up, like the server.
+int feeCents(int amountC, int bp) => (amountC * bp + 9999) ~/ 10000;
 
-/// কয়েন → পয়সা (নিচের দিকে গোল, সার্ভারের convert.php-র মতো)
-int coinsToPaisa(int coins, int coinsPerTaka) => coinsPerTaka <= 0 ? 0 : (coins * 100) ~/ coinsPerTaka;
+/// Coins -> cents (rounded down, like the server's convert.php).
+/// coinsPerUsdConvert is how many coins make $1 (default 5,000).
+int coinsToCents(int coins, int coinsPerUsdConvert) =>
+    coinsPerUsdConvert <= 0 ? 0 : (coins * 100) ~/ coinsPerUsdConvert;
 
-/// ওই পয়সার জন্য আসলে কত কয়েন কাটা হবে (≤ চাওয়া কয়েন)
-int coinsUsedFor(int paisa, int coinsPerTaka) => (paisa * coinsPerTaka + 99) ~/ 100;
+/// Coins actually deducted for that many cents (<= coins requested).
+int coinsUsedFor(int cents, int coinsPerUsdConvert) =>
+    (cents * coinsPerUsdConvert + 99) ~/ 100;
