@@ -40,11 +40,14 @@ jobs:
             mkdir -p /tmp/keep
             cp pubspec.yaml /tmp/keep/pubspec.yaml
             cp -r lib /tmp/keep/lib
+            cp -r assets /tmp/keep/assets
             flutter create --platforms=android --org com.droplomart --project-name droplo_earn .
             # flutter create যা-ই করুক, আমাদের ফাইল ফেরত
             cp /tmp/keep/pubspec.yaml pubspec.yaml
             rm -rf lib
             cp -r /tmp/keep/lib lib
+            rm -rf assets
+            cp -r /tmp/keep/assets assets
             rm -rf test
           fi
 
@@ -59,6 +62,9 @@ jobs:
 
       - name: Packages
         run: flutter pub get
+
+      - name: অ্যাপ আইকন (লোগো থেকে)
+        run: dart run flutter_launcher_icons
 
       - name: APK বিল্ড
         run: |
