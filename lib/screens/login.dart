@@ -63,7 +63,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Center(child: AppLogo(size: 72)),
+                  const Center(child: AppLogo(size: 150)),
                   const SizedBox(height: 22),
                   const Text('আবার স্বাগতম!',
                       textAlign: TextAlign.center,

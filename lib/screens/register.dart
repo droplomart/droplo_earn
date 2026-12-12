@@ -94,7 +94,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 8),
-                const Center(child: AppLogo(size: 64)),
+                const Center(child: AppLogo(size: 130)),
                 const SizedBox(height: 18),
                 const Text('নতুন একাউন্ট',
                     textAlign: TextAlign.center,
