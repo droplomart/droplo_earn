@@ -55,6 +55,7 @@ class _SpinScreenState extends State<SpinScreen> with SingleTickerProviderStateM
   void _loadRewardedAd() {
     if (_rewardedAd != null || _adLoading) return;
     _adLoading = true;
+    MobileAds.instance.initialize().then((_) {}, onError: (_) {});
     RewardedAd.load(
       adUnitId: AppConfig.rewardedAdUnitId,
       request: const AdRequest(),

@@ -636,6 +636,7 @@ class _MysteryBoxSheetState extends State<_MysteryBoxSheet> {
   void _loadAd() {
     if (_ad != null || _adLoading) return;
     _adLoading = true;
+    MobileAds.instance.initialize().then((_) {}, onError: (_) {});
     RewardedAd.load(
       adUnitId: AppConfig.rewardedAdUnitId,
       request: const AdRequest(),
