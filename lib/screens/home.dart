@@ -1,0 +1,522 @@
+import 'package:flutter/material.dart';
+
+import '../api.dart';
+import '../store.dart';
+import '../theme.dart';
+import 'spin.dart';
+
+/// হোম ট্যাব — সব সংখ্যা সার্ভারের dashboard থেকে
+class HomeScreen extends StatelessWidget {
+  const HomeScreen({super.key, required this.onOpenTab});
+
+  /// অন্য ট্যাবে যাওয়ার জন্য (২ = ওয়ালেট, ৩ = ইনভাইট)
+  final ValueChanged<int> onOpenTab;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = DashboardStore.I;
+    return SafeArea(
+      child: ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final d = store.data;
+          if (d == null) return LoadOrError(store: store);
+
+          final s = d.settings;
+          return RefreshIndicator(
+            color: AppColors.cyan,
+            backgroundColor: AppColors.surface,
+            onRefresh: store.refresh,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                _Greeting(name: d.user.name),
+                const SizedBox(height: 14),
+
+                if (store.error != null) ...[
+                  _InfoStrip(text: 'সর্বশেষ তথ্য আনা যায়নি: ${store.error}', color: AppColors.red),
+                  const SizedBox(height: 10),
+                ],
+                if (s.needsUpdate) ...[
+                  const _InfoStrip(
+                    text: 'অ্যাপের নতুন ভার্সন এসেছে। সব সুবিধা পেতে আপডেট করুন।',
+                    color: AppColors.amber,
+                    icon: Icons.system_update_rounded,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (s.notice.trim().isNotEmpty) ...[
+                  _InfoStrip(text: s.notice.trim(), color: AppColors.cyan, icon: Icons.campaign_rounded),
+                  const SizedBox(height: 10),
+                ],
+
+                BalanceCard(wallet: d.wallet, settings: s),
+                const SizedBox(height: 14),
+
+                _OfferBanner(referralBonus: s.referralBonus, onTap: () => onOpenTab(3)),
+                const SizedBox(height: 14),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: FeatureTile(
+                        icon: Icons.casino_rounded,
+                        title: 'Lucky Spin',
+                        subtitle: d.spin.enabled ? 'আজ বাকি ${d.spin.leftToday}/${d.spin.dailyLimit}' : 'এখন বন্ধ',
+                        gradient: const LinearGradient(colors: [Color(0xFF7C3AED), AppColors.purple]),
+                        onTap: () => openSpin(context),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FeatureTile(
+                        icon: Icons.card_giftcard_rounded,
+                        title: 'Mystery Box',
+                        subtitle: 'শীঘ্রই আসছে',
+                        gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFF97316)]),
+                        soon: true,
+                        onTap: () => showSnack(context, 'Mystery Box শীঘ্রই আসছে!'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FeatureTile(
+                        icon: Icons.redeem_rounded,
+                        title: 'Free Bonus',
+                        subtitle: 'শীঘ্রই আসছে',
+                        gradient: AppColors.primary,
+                        soon: true,
+                        onTap: () => showSnack(context, 'Free Bonus শীঘ্রই আসছে!'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const CheckinCard(),
+                const SizedBox(height: 18),
+
+                Row(
+                  children: [
+                    const Text('সাম্প্রতিক লেনদেন',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.text)),
+                    const Spacer(),
+                    TextButton(onPressed: () => onOpenTab(2), child: const Text('সব দেখুন')),
+                  ],
+                ),
+                if (d.recent.isEmpty)
+                  const AppCard(
+                    child: Text('এখনো কোনো লেনদেন নেই। টাস্ক করে প্রথম কয়েন আয় করুন!',
+                        style: TextStyle(color: AppColors.muted)),
+                  )
+                else
+                  AppCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < d.recent.length && i < 5; i++) ...[
+                          if (i > 0) const Divider(height: 1, color: AppColors.line),
+                          TxnTile(txn: d.recent[i]),
+                        ],
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Spin স্ক্রিন খোলা; ফিরে এলে তথ্য রিফ্রেশ
+void openSpin(BuildContext context) {
+  Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const SpinScreen()))
+      .then((_) => DashboardStore.I.refresh());
+}
+
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.name});
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.primary),
+          alignment: Alignment.center,
+          child: Text(
+            name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.onAccent),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('স্বাগতম 👋', style: TextStyle(color: AppColors.muted, fontSize: 13)),
+              Text(name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: AppColors.text)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InfoStrip extends StatelessWidget {
+  const _InfoStrip({required this.text, required this.color, this.icon = Icons.info_outline_rounded});
+  final String text;
+  final Color color;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(color: AppColors.text, height: 1.4))),
+        ],
+      ),
+    );
+  }
+}
+
+/// বড় কয়েন ব্যালেন্স কার্ড
+class BalanceCard extends StatelessWidget {
+  const BalanceCard({super.key, required this.wallet, required this.settings});
+  final Wallet wallet;
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final max = settings.maxDailyCoins;
+    final today = wallet.todayCoins;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: AppColors.header,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.cyan.withValues(alpha: 0.35)),
+        boxShadow: [BoxShadow(color: AppColors.cyan.withValues(alpha: 0.12), blurRadius: 24, offset: const Offset(0, 8))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('মোট কয়েন', style: TextStyle(color: AppColors.muted)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.teal.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text('আজ +${fmtInt(today)}',
+                    style: const TextStyle(color: AppColors.teal, fontWeight: FontWeight.w700, fontSize: 12.5)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const CoinIcon(size: 34),
+              const SizedBox(width: 10),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(fmtInt(wallet.coins),
+                      style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w900, color: AppColors.text)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              const Icon(Icons.account_balance_wallet_rounded, size: 18, color: AppColors.green),
+              const SizedBox(width: 6),
+              Text('টাকা: ৳${wallet.cashAvailable}',
+                  style: const TextStyle(color: AppColors.green, fontWeight: FontWeight.w700, fontSize: 15)),
+              if (wallet.cashHeld != '0.00') ...[
+                const SizedBox(width: 8),
+                Text('(প্রক্রিয়াধীন ৳${wallet.cashHeld})', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ],
+            ],
+          ),
+          if (max > 0) ...[
+            const SizedBox(height: 14),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: (today / max).clamp(0.0, 1.0),
+                minHeight: 8,
+                backgroundColor: AppColors.line,
+                color: today >= max ? AppColors.amber : AppColors.cyan,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              today >= max
+                  ? 'আজকের সীমা পূর্ণ (${fmtInt(max)} কয়েন) — কাল আবার আসুন'
+                  : 'আজকের আয় ${fmtInt(today)} / ${fmtInt(max)} কয়েন',
+              style: const TextStyle(color: AppColors.muted, fontSize: 12.5),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _OfferBanner extends StatelessWidget {
+  const _OfferBanner({required this.referralBonus, required this.onTap});
+  final int referralBonus;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      gradient: AppColors.banner,
+      padding: const EdgeInsets.all(18),
+      onTap: onTap,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('বন্ধুদের ইনভাইট করুন',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+                const SizedBox(height: 4),
+                Text(
+                  referralBonus > 0
+                      ? 'প্রতিটা সফল রেফারে পাবেন ${fmtInt(referralBonus)} কয়েন'
+                      : 'আপনার রেফার কোড শেয়ার করুন',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), shape: BoxShape.circle),
+            child: const Icon(Icons.group_add_rounded, color: Colors.white, size: 28),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// হোমের ছোট টাইল (Spin / Mystery Box / Free Bonus)
+class FeatureTile extends StatelessWidget {
+  const FeatureTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.gradient,
+    required this.onTap,
+    this.soon = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Gradient gradient;
+  final VoidCallback onTap;
+  final bool soon;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(10, 14, 10, 12),
+      onTap: onTap,
+      child: Opacity(
+        opacity: soon ? 0.6 : 1,
+        child: Column(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(14)),
+              child: Icon(icon, color: Colors.white, size: 26),
+            ),
+            const SizedBox(height: 8),
+            Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: AppColors.text)),
+            const SizedBox(height: 2),
+            Text(subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 11.5, color: soon ? AppColors.amber : AppColors.muted)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// ডেইলি চেক-ইন কার্ড — হোম আর আয় দুই ট্যাবেই
+class CheckinCard extends StatelessWidget {
+  const CheckinCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = DashboardStore.I;
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final t = store.checkinTask;
+        if (t == null) return const SizedBox.shrink();
+        final busy = store.claiming.contains(t.id);
+        return AppCard(
+          child: Row(
+            children: [
+              Container(
+                width: 50,
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: t.completed ? AppColors.money : AppColors.primary,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(t.completed ? Icons.event_available_rounded : Icons.calendar_month_rounded,
+                    color: AppColors.onAccent, size: 26),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('ডেইলি চেক-ইন',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text)),
+                    const SizedBox(height: 2),
+                    Text(
+                      t.completed
+                          ? 'আজকের চেক-ইন সম্পন্ন। কাল আবার আসুন!'
+                          : 'আজ চেক-ইন করে নিন ${fmtInt(t.rewardCoins)} কয়েন',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (t.completed)
+                const Icon(Icons.check_circle_rounded, color: AppColors.green, size: 34)
+              else
+                SizedBox(
+                  width: 96,
+                  child: AppButton(
+                    label: '+${fmtInt(t.rewardCoins)}',
+                    height: 42,
+                    loading: busy,
+                    onPressed: () => store.claim(context, t),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// একটা লেনদেনের লাইন (হোম আর ওয়ালেটে)
+class TxnTile extends StatelessWidget {
+  const TxnTile({super.key, required this.txn});
+  final Txn txn;
+
+  IconData get _icon {
+    switch (txn.source) {
+      case 'checkin':
+        return Icons.calendar_month_rounded;
+      case 'spin':
+        return Icons.casino_rounded;
+      case 'referral':
+        return Icons.group_add_rounded;
+      case 'signup':
+        return Icons.celebration_rounded;
+      case 'convert':
+        return Icons.swap_horiz_rounded;
+      case 'withdraw_hold':
+      case 'withdraw_release':
+      case 'withdraw_paid':
+        return Icons.account_balance_wallet_rounded;
+      case 'admin_adjust':
+        return Icons.admin_panel_settings_rounded;
+      default:
+        return Icons.task_alt_rounded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = txn;
+    final String amountText;
+    final Color amountColor;
+    if (t.isPayoutInfo) {
+      amountText = 'পাঠানো হয়েছে ✓';
+      amountColor = AppColors.green;
+    } else {
+      final sign = t.isCredit ? '+' : '−';
+      amountText = t.isCoin ? '$sign${t.amount} কয়েন' : '$sign৳${t.amount}';
+      amountColor = t.isCredit ? (t.isCoin ? AppColors.cyan : AppColors.green) : AppColors.red;
+    }
+    final title = (t.note != null && t.note!.trim().isNotEmpty) ? t.note!.trim() : sourceLabel(t.source);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: AppColors.surface2, borderRadius: BorderRadius.circular(12)),
+            child: Icon(_icon, size: 20, color: AppColors.muted),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 2),
+                Text(fmtDate(t.createdAt), style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(amountText, style: TextStyle(color: amountColor, fontWeight: FontWeight.w800, fontSize: 13.5)),
+        ],
+      ),
+    );
+  }
+}
