@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../api.dart';
+import '../config.dart';
 import '../store.dart';
 import '../theme.dart';
 
@@ -24,6 +26,9 @@ class _SpinScreenState extends State<SpinScreen> with SingleTickerProviderStateM
   double _rotation = 0; // current wheel angle (radians)
 
   bool _busy = false;
+  RewardedAd? _rewardedAd;
+  bool _adLoading = false;
+  bool _doubling = false;
   int? _spinsLeft;
   String? _error;
   bool _canRetry = false;
@@ -44,10 +49,82 @@ class _SpinScreenState extends State<SpinScreen> with SingleTickerProviderStateM
     super.initState();
     _spinsLeft = store.data?.spin.leftToday;
     if (store.data == null) store.refresh();
+    _loadRewardedAd(); // preload so the double offer can show instantly
+  }
+
+  void _loadRewardedAd() {
+    if (_rewardedAd != null || _adLoading) return;
+    _adLoading = true;
+    RewardedAd.load(
+      adUnitId: AppConfig.rewardedAdUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          _adLoading = false;
+          _rewardedAd = ad;
+        },
+        onAdFailedToLoad: (error) {
+          _adLoading = false;
+          _rewardedAd = null;
+        },
+      ),
+    );
+  }
+
+  /// Watch the rewarded video, then ask the server to double the prize.
+  Future<void> _watchAdToDouble(SpinResult r) async {
+    if (_doubling) return;
+    final ad = _rewardedAd;
+    if (ad == null) {
+      _loadRewardedAd();
+      if (mounted) showSnack(context, 'No video available right now. Your prize is safe.', error: true);
+      return;
+    }
+    _rewardedAd = null;
+    setState(() => _doubling = true);
+    var earned = false;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (ad) async {
+        ad.dispose();
+        _loadRewardedAd(); // preload the next one
+        if (!mounted) return;
+        if (!earned) {
+          setState(() => _doubling = false);
+          showSnack(context, 'Video not completed. Your prize stays as it is.');
+          return;
+        }
+        await _claimDouble(r);
+      },
+      onAdFailedToShowFullScreenContent: (ad, error) {
+        ad.dispose();
+        _loadRewardedAd();
+        if (!mounted) return;
+        setState(() => _doubling = false);
+        showSnack(context, 'No video available right now. Your prize is safe.', error: true);
+      },
+    );
+    await ad.show(onUserEarnedReward: (ad, reward) => earned = true);
+  }
+
+  Future<void> _claimDouble(SpinResult r) async {
+    try {
+      final res = await Api.I.spinDouble(r.spinId);
+      if (!mounted) return;
+      final extra = (res['coins_earned'] as num?)?.toInt() ?? 0;
+      showSnack(context, extra > 0 ? 'Doubled! +${fmtInt(extra)} coins' : (res['message'] ?? 'Done').toString());
+    } on ApiException catch (e) {
+      if (mounted && !e.isUnauthorized) showSnack(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) showSnack(context, 'Something went wrong. Please try again.', error: true);
+    } finally {
+      if (mounted) setState(() => _doubling = false);
+      store.refresh();
+    }
   }
 
   @override
   void dispose() {
+    _rewardedAd?.dispose();
     _ctrl.dispose();
     super.dispose();
   }
@@ -148,7 +225,7 @@ class _SpinScreenState extends State<SpinScreen> with SingleTickerProviderStateM
               ),
               const SizedBox(height: 16),
               Text(
-                won ? '+${fmtInt(r.coinsEarned)} coins' : 'No prize this time',
+                won ? 'You won ${fmtInt(r.coinsEarned)} coins!' : 'No prize this time',
                 style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w900,
@@ -172,11 +249,31 @@ class _SpinScreenState extends State<SpinScreen> with SingleTickerProviderStateM
                 ],
               ),
               const SizedBox(height: 18),
-              AppButton(
-                label: r.spinsLeft > 0 ? 'Spin again (${r.spinsLeft} left)' : 'OK',
-                height: 48,
-                onPressed: () => Navigator.of(ctx).pop(),
-              ),
+              if (won && r.doubleAvailable && r.spinId > 0) ...[
+                AppButton(
+                  label: 'Watch a video to double it to ${fmtInt(r.coinsEarned + r.doubleCoins)}',
+                  icon: Icons.play_circle_fill_rounded,
+                  height: 52,
+                  loading: _doubling,
+                  onPressed: _doubling
+                      ? null
+                      : () {
+                          Navigator.of(ctx).pop();
+                          _watchAdToDouble(r);
+                        },
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: _doubling ? null : () => Navigator.of(ctx).pop(),
+                  child: Text('Skip, claim ${fmtInt(r.coinsEarned)}',
+                      style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+                ),
+              ] else
+                AppButton(
+                  label: r.spinsLeft > 0 ? 'Spin again (${r.spinsLeft} left)' : 'OK',
+                  height: 48,
+                  onPressed: () => Navigator.of(ctx).pop(),
+                ),
             ],
           ),
         ),
