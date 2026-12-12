@@ -16,5 +16,15 @@ dependencies:
   uuid: ^4.6.0               # request_key আর device_id
   url_launcher: ^6.3.3       # টাস্কের লিংক, Telegram সাপোর্ট খোলা
 
+dev_dependencies:
+  flutter_launcher_icons: ^0.14.3
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon.png"
+
 flutter:
   uses-material-design: true
+  assets:
+    - assets/logo.png
