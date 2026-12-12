@@ -577,6 +577,14 @@ class Api {
   // -------------------------------------------------------------------
   // ডাটা
   // -------------------------------------------------------------------
+  /// অফারওয়ালের সাইন করা entry link (সার্ভার বানিয়ে দেয়)
+  Future<String> offerwallLink(String network) async {
+    final d = await _request('GET', 'offerwall_link.php', query: {'network': network});
+    final url = d['url'];
+    if (url is! String || url.isEmpty) throw ApiException('অফার লিংক পাওয়া যায়নি। পরে আবার চেষ্টা করুন।');
+    return url;
+  }
+
   Future<Dashboard> dashboard() async => Dashboard.fromJson(await _request('GET', 'dashboard.php'));
 
   Future<WalletPage> wallet({int page = 1, String? type}) async {
