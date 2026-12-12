@@ -1,0 +1,441 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'api.dart';
+import 'config.dart';
+import 'screens/earn.dart';
+import 'screens/home.dart';
+import 'screens/invite.dart';
+import 'screens/login.dart';
+import 'screens/profile.dart';
+import 'screens/register.dart';
+import 'screens/wallet.dart';
+import 'store.dart';
+import 'theme.dart';
+
+/// সব স্ক্রিন থেকে নেভিগেশনের জন্য (সেশন শেষ হলে লগইনে পাঠাতে)
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    systemNavigationBarColor: AppColors.bg,
+    systemNavigationBarIconBrightness: Brightness.light,
+  ));
+  await Api.I.init();
+  runApp(const DroploEarnApp());
+}
+
+class DroploEarnApp extends StatefulWidget {
+  const DroploEarnApp({super.key});
+
+  @override
+  State<DroploEarnApp> createState() => _DroploEarnAppState();
+}
+
+class _DroploEarnAppState extends State<DroploEarnApp> {
+  @override
+  void initState() {
+    super.initState();
+    Api.I.loggedIn.addListener(_onAuthChanged);
+  }
+
+  @override
+  void dispose() {
+    Api.I.loggedIn.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  /// টোকেন বাতিল হলে (401 বা লগআউট) যেকোনো স্ক্রিন থেকে লগইনে
+  void _onAuthChanged() {
+    if (Api.I.loggedIn.value) return;
+    DashboardStore.I.clear(); // আগের ইউজারের তথ্য মুছে ফেলা
+    navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (route) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: AppConfig.appName,
+      debugShowCheckedModeBanner: false,
+      navigatorKey: navigatorKey,
+      theme: AppTheme.dark,
+      home: const SplashScreen(),
+    );
+  }
+}
+
+// =====================================================================
+// Splash
+// =====================================================================
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..forward();
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1400), _go);
+  }
+
+  void _go() {
+    if (!mounted) return;
+    final Widget next;
+    if (!Api.I.onboarded) {
+      next = const OnboardingScreen();
+    } else if (Api.I.hasToken) {
+      next = const HomeShell();
+    } else {
+      next = const LoginScreen();
+    }
+    Navigator.of(context).pushReplacement(PageRouteBuilder(
+      transitionDuration: const Duration(milliseconds: 400),
+      pageBuilder: (_, __, ___) => next,
+      transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+    ));
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -0.2),
+            radius: 1.1,
+            colors: [Color(0xFF16305E), AppColors.bg],
+          ),
+        ),
+        child: Center(
+          child: ScaleTransition(
+            scale: CurvedAnimation(parent: _c, curve: Curves.easeOutBack),
+            child: FadeTransition(
+              opacity: _c,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const AppLogo(size: 96),
+                  const SizedBox(height: 18),
+                  ShaderMask(
+                    shaderCallback: (r) => AppColors.primary.createShader(r),
+                    child: const Text(
+                      AppConfig.appName,
+                      style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 2, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text('কাজ করুন, কয়েন জিতুন', style: TextStyle(color: AppColors.muted)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// অ্যাপের লোগো (ছবি ছাড়া, কোড দিয়ে আঁকা)
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key, this.size = 72});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: AppColors.primary,
+        borderRadius: BorderRadius.circular(size * 0.28),
+        boxShadow: [BoxShadow(color: AppColors.cyan.withValues(alpha: 0.35), blurRadius: 30, spreadRadius: 2)],
+      ),
+      child: Icon(Icons.savings_rounded, size: size * 0.55, color: AppColors.onAccent),
+    );
+  }
+}
+
+// =====================================================================
+// Onboarding (শুধু প্রথমবার)
+// =====================================================================
+class OnboardingScreen extends StatefulWidget {
+  const OnboardingScreen({super.key});
+
+  @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  final _page = PageController();
+  int _index = 0;
+
+  static const _slides = [
+    (
+      icon: Icons.task_alt_rounded,
+      title: 'ছোট কাজ, সত্যিকারের কয়েন',
+      text: 'প্রতিদিন চেক-ইন, সহজ টাস্ক আর Lucky Spin — প্রতিটায় কয়েন জমবে আপনার ওয়ালেটে।',
+      gradient: AppColors.primary,
+    ),
+    (
+      icon: Icons.account_balance_wallet_rounded,
+      title: 'bKash / Nagad-এ টাকা তুলুন',
+      text: 'যথেষ্ট ব্যালেন্স হলে উইথড্র দিন — যাচাই শেষে টাকা সরাসরি আপনার নম্বরে।',
+      gradient: AppColors.money,
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  Future<void> _finish(Widget next) async {
+    await Api.I.setOnboarded();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final last = _index == _slides.length - 1;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => _finish(const LoginScreen()),
+                child: const Text('এড়িয়ে যান', style: TextStyle(color: AppColors.muted)),
+              ),
+            ),
+            Expanded(
+              child: PageView.builder(
+                controller: _page,
+                itemCount: _slides.length,
+                onPageChanged: (i) => setState(() => _index = i),
+                itemBuilder: (_, i) {
+                  final s = _slides[i];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 200,
+                          height: 200,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: s.gradient,
+                            boxShadow: [
+                              BoxShadow(color: AppColors.cyan.withValues(alpha: 0.25), blurRadius: 50, spreadRadius: 4),
+                            ],
+                          ),
+                          child: Icon(s.icon, size: 96, color: AppColors.onAccent),
+                        ),
+                        const SizedBox(height: 40),
+                        Text(s.title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.text)),
+                        const SizedBox(height: 12),
+                        Text(s.text,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 15, height: 1.5, color: AppColors.muted)),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(_slides.length, (i) {
+                final on = i == _index;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  width: on ? 26 : 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: on ? AppColors.cyan : AppColors.line,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                );
+              }),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
+              child: last
+                  ? AppButton(label: 'শুরু করুন', icon: Icons.rocket_launch_rounded, onPressed: () => _finish(const RegisterScreen()))
+                  : AppButton(
+                      label: 'পরের',
+                      icon: Icons.arrow_forward_rounded,
+                      onPressed: () => _page.nextPage(duration: const Duration(milliseconds: 350), curve: Curves.easeOut),
+                    ),
+            ),
+            TextButton(
+              onPressed: () => _finish(const LoginScreen()),
+              child: const Text.rich(TextSpan(children: [
+                TextSpan(text: 'আগেই একাউন্ট আছে? ', style: TextStyle(color: AppColors.muted)),
+                TextSpan(text: 'সাইন ইন', style: TextStyle(color: AppColors.cyan, fontWeight: FontWeight.w700)),
+              ])),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// =====================================================================
+// ৫ ট্যাবের কাঠামো
+// =====================================================================
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  int _tab = 0;
+
+  static const _tabs = [
+    (icon: Icons.home_outlined, active: Icons.home_rounded, label: 'হোম'),
+    (icon: Icons.monetization_on_outlined, active: Icons.monetization_on_rounded, label: 'আয়'),
+    (icon: Icons.account_balance_wallet_outlined, active: Icons.account_balance_wallet_rounded, label: 'ওয়ালেট'),
+    (icon: Icons.group_add_outlined, active: Icons.group_add_rounded, label: 'ইনভাইট'),
+    (icon: Icons.person_outline_rounded, active: Icons.person_rounded, label: 'প্রোফাইল'),
+  ];
+
+  /// ওয়ালেট ট্যাবে ফিরলে এটা বাড়ে → ওয়ালেট নিজের তথ্য রিফ্রেশ করে
+  final ValueNotifier<int> _walletTick = ValueNotifier<int>(0);
+
+  late final List<Widget> _pages = [
+    HomeScreen(onOpenTab: _openTab),
+    const EarnScreen(),
+    WalletScreen(reload: _walletTick),
+    const InviteScreen(),
+    const ProfileScreen(),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    DashboardStore.I.refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _walletTick.dispose();
+    super.dispose();
+  }
+
+  /// লিংক টাস্ক শেষে বা অন্য অ্যাপ থেকে ফিরলে তথ্য রিফ্রেশ
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) DashboardStore.I.refreshIfStale(const Duration(seconds: 5));
+  }
+
+  void _openTab(int i) {
+    setState(() => _tab = i);
+    if (i == 2) {
+      _walletTick.value++; // ওয়ালেট নিজেই ঠিক করবে রিফ্রেশ লাগবে কিনা
+    } else {
+      DashboardStore.I.refreshIfStale();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(index: _tab, children: _pages),
+      bottomNavigationBar: _BottomBar(
+        index: _tab,
+        items: _tabs,
+        onTap: _openTab,
+      ),
+    );
+  }
+}
+
+class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.index, required this.items, required this.onTap});
+
+  final int index;
+  final List<({IconData icon, IconData active, String label})> items;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Color(0xFF0E1631),
+        border: Border(top: BorderSide(color: AppColors.line)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 66,
+          child: Row(
+            children: List.generate(items.length, (i) {
+              final it = items[i];
+              final on = i == index;
+              return Expanded(
+                child: InkWell(
+                  onTap: () => onTap(i),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+                        decoration: BoxDecoration(
+                          gradient: on ? AppColors.primary : null,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Icon(on ? it.active : it.icon,
+                            size: 22, color: on ? AppColors.onAccent : AppColors.muted),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        it.label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                          color: on ? AppColors.cyan : AppColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
+      ),
+    );
+  }
+}
