@@ -11,11 +11,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.7.0               # API কল
-  shared_preferences: ^2.5.6 # টোকেন, device_id, onboarding দেখা হয়েছে কিনা
-  uuid: ^4.6.0               # request_key আর device_id
+  http: ^1.2.2               # API কল
+  shared_preferences: ^2.3.3 # টোকেন, device_id, onboarding দেখা হয়েছে কিনা
+  uuid: ^4.5.1               # request_key আর device_id
   google_mobile_ads: ^6.0.0  # AdMob rewarded video
-  url_launcher: ^6.3.3       # টাস্কের লিংক, Telegram সাপোর্ট খোলা
+  url_launcher: ^6.3.1       # টাস্কের লিংক, Telegram সাপোর্ট খোলা
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.3
