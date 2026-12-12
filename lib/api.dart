@@ -115,6 +115,8 @@ class AppSettings {
   int get referralUnlockCoins => _int(raw['referral_unlock_coins'], 500);
   int get dailyCheckinCoins => _int(raw['daily_checkin_coins']);
   int get maxDailyCoins => _int(raw['max_daily_coins']);
+  bool get spinDoubleEnabled =>
+      raw.containsKey('spin_double_enabled') ? _bool(raw['spin_double_enabled']) : true;
   /// Conversion is on by default; only an explicit server value turns it off.
   bool get convertEnabled => raw.containsKey('convert_enabled') ? _bool(raw['convert_enabled']) : true;
 
@@ -318,6 +320,9 @@ class SpinResult {
     required this.spinsLeft,
     required this.message,
     required this.duplicate,
+    this.spinId = 0,
+    this.doubleAvailable = false,
+    this.doubleCoins = 0,
   });
 
   final int segmentIndex;
@@ -328,6 +333,9 @@ class SpinResult {
   final int spinsLeft;
   final String message;
   final bool duplicate;
+  final int spinId;
+  final bool doubleAvailable; // watch a video ad to double the prize
+  final int doubleCoins; // extra coins the double would add
 
   factory SpinResult.fromJson(Map<String, dynamic> j) => SpinResult(
         segmentIndex: _int(j['segment_index']),
@@ -338,6 +346,9 @@ class SpinResult {
         spinsLeft: _int(j['spins_left']),
         message: _str(j['message']),
         duplicate: _bool(j['duplicate']),
+        spinId: _int(j['spin_id']),
+        doubleAvailable: _bool(j['double_available']),
+        doubleCoins: _int(j['double_coins']),
       );
 }
 
@@ -645,6 +656,11 @@ class Api {
 
   Future<SpinResult> spin(String requestKey) async =>
       SpinResult.fromJson(await _request('POST', 'spin.php', body: {'request_key': requestKey}));
+
+  /// After the rewarded video reward: credit the spin prize again (once).
+  /// Returns the full server response (coins_earned, doubled_total, coins, message).
+  Future<Map<String, dynamic>> spinDouble(int spinId) =>
+      _request('POST', 'spin_double.php', body: {'spin_id': spinId});
 
   // -------------------------------------------------------------------
   // Money
