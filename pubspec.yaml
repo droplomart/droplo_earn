@@ -1,0 +1,20 @@
+name: droplo_earn
+description: "DROPLO EARN — টাস্ক করে কয়েন আয়ের অ্যাপ"
+publish_to: "none"
+
+# build নম্বর (+1) GitHub Actions প্রতিবার run_number দিয়ে বদলে দেয়
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.7.0               # API কল
+  shared_preferences: ^2.5.6 # টোকেন, device_id, onboarding দেখা হয়েছে কিনা
+  uuid: ^4.6.0               # request_key আর device_id
+  url_launcher: ^6.3.3       # টাস্কের লিংক, Telegram সাপোর্ট খোলা
+
+flutter:
+  uses-material-design: true
