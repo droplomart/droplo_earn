@@ -132,16 +132,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const AppLogo(size: 96),
-                  const SizedBox(height: 18),
-                  ShaderMask(
-                    shaderCallback: (r) => AppColors.primary.createShader(r),
-                    child: const Text(
-                      AppConfig.appName,
-                      style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 2, color: Colors.white),
-                    ),
-                  ),
-                  const SizedBox(height: 6),
+                  const AppLogo(size: 210),
+                  const SizedBox(height: 14),
                   const Text('কাজ করুন, কয়েন জিতুন', style: TextStyle(color: AppColors.muted)),
                 ],
               ),
@@ -153,7 +145,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 }
 
-/// অ্যাপের লোগো (ছবি ছাড়া, কোড দিয়ে আঁকা)
+/// অ্যাপের লোগো (assets/logo.png)
 class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size = 72});
   final double size;
@@ -164,11 +156,13 @@ class AppLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: AppColors.primary,
-        borderRadius: BorderRadius.circular(size * 0.28),
+        borderRadius: BorderRadius.circular(size * 0.18),
         boxShadow: [BoxShadow(color: AppColors.cyan.withValues(alpha: 0.35), blurRadius: 30, spreadRadius: 2)],
       ),
-      child: Icon(Icons.savings_rounded, size: size * 0.55, color: AppColors.onAccent),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.18),
+        child: Image.asset('assets/logo.png', fit: BoxFit.cover),
+      ),
     );
   }
 }
