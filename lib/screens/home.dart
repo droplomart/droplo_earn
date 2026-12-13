@@ -4,9 +4,11 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../api.dart';
 import '../config.dart';
 import '../money.dart';
+import '../push.dart';
 import '../store.dart';
 import '../theme.dart';
 import 'leaderboard.dart';
+import 'notifications.dart';
 import 'quiz.dart';
 import 'scratch.dart';
 import 'spin.dart';
@@ -242,7 +244,47 @@ class _Greeting extends StatelessWidget {
             ],
           ),
         ),
+        const _NotificationBell(),
       ],
+    );
+  }
+}
+
+/// Bell with unread badge; opens the notification inbox.
+class _NotificationBell extends StatefulWidget {
+  const _NotificationBell();
+
+  @override
+  State<_NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends State<_NotificationBell> {
+  @override
+  void initState() {
+    super.initState();
+    Push.I.refreshUnread();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: Push.I.unread,
+      builder: (context, unread, _) {
+        return IconButton(
+          tooltip: 'Notifications',
+          onPressed: () {
+            Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))
+                .then((_) => Push.I.refreshUnread());
+          },
+          icon: Badge(
+            isLabelVisible: unread > 0,
+            label: Text(unread > 99 ? '99+' : '$unread'),
+            backgroundColor: AppColors.red,
+            child: const Icon(Icons.notifications_outlined, color: AppColors.text, size: 26),
+          ),
+        );
+      },
     );
   }
 }
