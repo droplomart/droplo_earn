@@ -83,6 +83,44 @@ jobs:
             --build-number=${{ github.run_number }} \
             --dart-define=BUILD_NUMBER=${{ github.run_number }}
 
+
+      # --- Launch smoke test: never send Md an APK that crashes on open ---
+      # Release APK is arm64 split; emulator needs an x64 debug build of the
+      # same code/manifest to install and launch.
+      - name: Emulator test APK (x64 debug)
+        run: flutter build apk --debug --target-platform android-x64
+
+      - name: Smoke test script
+        run: |
+          cat > /tmp/smoke.sh <<'EOS'
+          set -e
+          adb install -r build/app/outputs/flutter-apk/app-debug.apk
+          adb logcat -c
+          adb shell am start -n com.droplomart.droplo_earn/.MainActivity
+          sleep 10
+          if adb logcat -d | grep -q "FATAL EXCEPTION"; then
+            echo "Launch crash detected:"
+            adb logcat -d | grep -A 20 "FATAL EXCEPTION" || true
+            exit 1
+          fi
+          adb shell pidof com.droplomart.droplo_earn
+          echo "Smoke test passed: app launched and stayed alive"
+          EOS
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch app on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          script: bash /tmp/smoke.sh
+
       - name: APK আপলোড
         uses: actions/upload-artifact@v4
         with:
