@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "905824271413",
+    "project_id": "droplo-earn",
+    "storage_bucket": "droplo-earn.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:905824271413:android:fd3e519878790023ba057c",
+        "android_client_info": {
+          "package_name": "com.droplomart.droplo_earn"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBh2zu5K9csW10Ljia2JWeZv3NKJFLerB4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
