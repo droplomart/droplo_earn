@@ -151,6 +151,14 @@ String sourceLabel(String source) {
       return 'Admin adjustment';
     case 'offerwall':
       return 'Offer';
+    case 'mystery':
+      return 'Mystery Box';
+    case 'bonus':
+      return 'Free Bonus';
+    case 'scratch':
+      return 'Scratch Card';
+    case 'quiz':
+      return 'Daily Quiz';
     default:
       return source;
   }

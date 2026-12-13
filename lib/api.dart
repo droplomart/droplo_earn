@@ -123,6 +123,14 @@ class AppSettings {
       raw.containsKey('bonus_enabled') ? _bool(raw['bonus_enabled']) : true;
   int get bonusCoins => _int(raw['bonus_coins'], 10);
   int get bonusIntervalHours => _int(raw['bonus_interval_hours'], 4);
+  bool get scratchEnabled =>
+      raw.containsKey('scratch_enabled') ? _bool(raw['scratch_enabled']) : true;
+  bool get quizEnabled =>
+      raw.containsKey('quiz_enabled') ? _bool(raw['quiz_enabled']) : true;
+  int get quizCoinsPerCorrect => _int(raw['quiz_coins_per_correct'], 10);
+  int get quizQuestionsPerDay => _int(raw['quiz_questions_per_day'], 5);
+  bool get leaderboardEnabled =>
+      raw.containsKey('leaderboard_enabled') ? _bool(raw['leaderboard_enabled']) : true;
   /// Conversion is on by default; only an explicit server value turns it off.
   bool get convertEnabled => raw.containsKey('convert_enabled') ? _bool(raw['convert_enabled']) : true;
 
@@ -473,6 +481,175 @@ class BonusResult {
       );
 }
 
+class ScratchInfo {
+  ScratchInfo({required this.enabled, required this.freeLeft, required this.adLeft});
+  final bool enabled;
+  final int freeLeft;
+  final int adLeft;
+  factory ScratchInfo.fromJson(Map<String, dynamic> j) => ScratchInfo(
+        enabled: j.containsKey('enabled') ? _bool(j['enabled']) : true,
+        freeLeft: _int(j['free_left']),
+        adLeft: _int(j['ad_left']),
+      );
+  static ScratchInfo disabled() => ScratchInfo(enabled: false, freeLeft: 0, adLeft: 0);
+}
+
+class ScratchResult {
+  ScratchResult({
+    required this.prizeCoins, required this.coinsEarned, required this.viaAd,
+    required this.capped, required this.coins, required this.freeLeft,
+    required this.adLeft, required this.message, required this.duplicate,
+  });
+  final int prizeCoins;
+  final int coinsEarned;
+  final bool viaAd;
+  final bool capped;
+  final int coins;
+  final int freeLeft;
+  final int adLeft;
+  final String message;
+  final bool duplicate;
+  factory ScratchResult.fromJson(Map<String, dynamic> j) {
+    final left = _map(j['cards_left']);
+    return ScratchResult(
+      prizeCoins: _int(j['prize_coins']),
+      coinsEarned: _int(j['coins_earned']),
+      viaAd: _bool(j['via_ad']),
+      capped: _bool(j['capped']),
+      coins: _int(j['coins']),
+      freeLeft: _int(left['free']),
+      adLeft: _int(left['ad']),
+      message: _str(j['message']),
+      duplicate: _bool(j['duplicate']),
+    );
+  }
+}
+
+class QuizInfo {
+  QuizInfo({
+    required this.enabled, required this.done, required this.coinsPerCorrect,
+    required this.questionsPerDay, this.correctCount = 0, this.coinsEarned = 0,
+  });
+  final bool enabled;
+  final bool done;
+  final int coinsPerCorrect;
+  final int questionsPerDay;
+  final int correctCount;
+  final int coinsEarned;
+  int get maxCoins => coinsPerCorrect * questionsPerDay;
+  factory QuizInfo.fromJson(Map<String, dynamic> j) => QuizInfo(
+        enabled: j.containsKey('enabled') ? _bool(j['enabled']) : true,
+        done: _bool(j['done']),
+        coinsPerCorrect: _int(j['coins_per_correct'], 10),
+        questionsPerDay: _int(j['questions_per_day'], 5),
+        correctCount: _int(j['correct_count']),
+        coinsEarned: _int(j['coins_earned']),
+      );
+  static QuizInfo disabled() =>
+      QuizInfo(enabled: false, done: false, coinsPerCorrect: 10, questionsPerDay: 5);
+}
+
+class QuizQuestion {
+  QuizQuestion({required this.id, required this.question, required this.options});
+  final int id;
+  final String question;
+  final List<String> options;
+  factory QuizQuestion.fromJson(Map<String, dynamic> j) => QuizQuestion(
+        id: _int(j['id']),
+        question: _str(j['question']),
+        options: _list(j['options']).map((e) => _str(e)).toList(),
+      );
+}
+
+class QuizState {
+  QuizState({
+    required this.enabled, required this.done, required this.coinsPerCorrect,
+    required this.questions, this.correctCount = 0, this.coinsEarned = 0,
+  });
+  final bool enabled;
+  final bool done;
+  final int coinsPerCorrect;
+  final List<QuizQuestion> questions;
+  final int correctCount;
+  final int coinsEarned;
+  factory QuizState.fromJson(Map<String, dynamic> j) {
+    final r = _map(j['result']);
+    return QuizState(
+      enabled: _bool(j['enabled']),
+      done: _bool(j['done']),
+      coinsPerCorrect: _int(j['coins_per_correct'], 10),
+      questions: _list(j['questions']).map((e) => QuizQuestion.fromJson(_map(e))).toList(),
+      correctCount: _int(r['correct_count']),
+      coinsEarned: _int(r['coins_earned']),
+    );
+  }
+}
+
+class QuizResult {
+  QuizResult({
+    required this.correctCount, required this.questionCount,
+    required this.coinsEarned, required this.capped, required this.coins,
+    required this.message, required this.duplicate,
+  });
+  final int correctCount;
+  final int questionCount;
+  final int coinsEarned;
+  final bool capped;
+  final int coins;
+  final String message;
+  final bool duplicate;
+  factory QuizResult.fromJson(Map<String, dynamic> j) => QuizResult(
+        correctCount: _int(j['correct_count']),
+        questionCount: _int(j['question_count']),
+        coinsEarned: _int(j['coins_earned']),
+        capped: _bool(j['capped']),
+        coins: _int(j['coins']),
+        message: _str(j['message']),
+        duplicate: _bool(j['duplicate']),
+      );
+}
+
+class LeaderboardEntry {
+  LeaderboardEntry({required this.rank, required this.name, required this.earned, required this.isMe});
+  final int rank;
+  final String name;
+  final int earned;
+  final bool isMe;
+  factory LeaderboardEntry.fromJson(Map<String, dynamic> j) => LeaderboardEntry(
+        rank: _int(j['rank']),
+        name: _str(j['name'], 'Player'),
+        earned: _int(j['earned']),
+        isMe: _bool(j['is_me']),
+      );
+}
+
+class LeaderboardData {
+  LeaderboardData({
+    required this.enabled, required this.weekStart, required this.weekEnd,
+    required this.prizes, required this.top, required this.myEarned, this.myRank,
+  });
+  final bool enabled;
+  final String weekStart;
+  final String weekEnd;
+  final List<int> prizes;
+  final List<LeaderboardEntry> top;
+  final int myEarned;
+  final int? myRank;
+  factory LeaderboardData.fromJson(Map<String, dynamic> j) {
+    final me = _map(j['me']);
+    return LeaderboardData(
+      enabled: j.containsKey('enabled') ? _bool(j['enabled']) : true,
+      weekStart: _str(j['week_start']),
+      weekEnd: _str(j['week_end']),
+      prizes: _list(j['prizes']).map((e) => _int(e)).toList(),
+      top: _list(j['top']).map((e) => LeaderboardEntry.fromJson(_map(e))).toList(),
+      myEarned: _int(me['earned']),
+      myRank: me['rank'] == null ? null : _int(me['rank']),
+    );
+  }
+}
+
+
 class Dashboard {
   Dashboard({
     required this.user,
@@ -488,6 +665,8 @@ class Dashboard {
     required this.spin,
     required this.mystery,
     required this.bonus,
+    required this.scratch,
+    required this.quiz,
     required this.serverDate,
   });
 
@@ -504,6 +683,8 @@ class Dashboard {
   final SpinInfo spin;
   final MysteryInfo mystery;
   final BonusInfo bonus;
+  final ScratchInfo scratch;
+  final QuizInfo quiz;
   final String serverDate;
 
   factory Dashboard.fromJson(Map<String, dynamic> j) {
@@ -511,6 +692,8 @@ class Dashboard {
     final spin = j['spin'];
     final mystery = j['mystery'];
     final bonus = j['bonus'];
+    final scratch = j['scratch'];
+    final quiz = j['quiz'];
     return Dashboard(
       user: User.fromJson(_map(j['user'])),
       wallet: Wallet.fromJson(_map(j['wallet'])),
@@ -525,6 +708,8 @@ class Dashboard {
       spin: spin is Map ? SpinInfo.fromJson(_map(spin)) : SpinInfo.disabled(),
       mystery: mystery is Map ? MysteryInfo.fromJson(_map(mystery)) : MysteryInfo.disabled(),
       bonus: bonus is Map ? BonusInfo.fromJson(_map(bonus)) : BonusInfo.disabled(),
+      scratch: scratch is Map ? ScratchInfo.fromJson(_map(scratch)) : ScratchInfo.disabled(),
+      quiz: quiz is Map ? QuizInfo.fromJson(_map(quiz)) : QuizInfo.disabled(),
       serverDate: _str(j['server_date']),
     );
   }
@@ -795,6 +980,29 @@ class Api {
   Future<MysteryResult> mysteryBox({required bool viaAd, required String requestKey}) async =>
       MysteryResult.fromJson(await _request('POST', 'mystery_box.php',
           body: {'request_key': requestKey, 'via_ad': viaAd}));
+
+  /// Scratch a card. viaAd=true only after the rewarded video reward.
+  Future<ScratchResult> scratchCard({required bool viaAd, required String requestKey}) async =>
+      ScratchResult.fromJson(await _request('POST', 'scratch_card.php',
+          body: {'request_key': requestKey, 'via_ad': viaAd}));
+
+  /// Today quiz state + questions (answers are checked on the server).
+  Future<QuizState> quizState() async =>
+      QuizState.fromJson(await _request('GET', 'quiz.php'));
+
+  /// Submit quiz answers: {questionId: choiceIndex}.
+  Future<QuizResult> submitQuiz(Map<int, int> answers, String requestKey) async =>
+      QuizResult.fromJson(await _request('POST', 'quiz.php', body: {
+        'request_key': requestKey,
+        'answers': [
+          for (final e in answers.entries)
+            {'question_id': e.key, 'choice_index': e.value},
+        ],
+      }));
+
+  /// Weekly leaderboard (top 20 + own rank).
+  Future<LeaderboardData> leaderboard() async =>
+      LeaderboardData.fromJson(await _request('GET', 'leaderboard.php'));
 
   /// Claim the Free Bonus (server enforces interval + daily limit).
   Future<BonusResult> freeBonus(String requestKey) async =>
