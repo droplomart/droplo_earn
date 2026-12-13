@@ -6,6 +6,9 @@ import '../config.dart';
 import '../money.dart';
 import '../store.dart';
 import '../theme.dart';
+import 'leaderboard.dart';
+import 'quiz.dart';
+import 'scratch.dart';
 import 'spin.dart';
 
 /// Home tab — every number comes from the server dashboard
@@ -105,6 +108,51 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FeatureTile(
+                        icon: Icons.style_rounded,
+                        title: 'Scratch Card',
+                        subtitle: !d.scratch.enabled
+                            ? 'Closed now'
+                            : d.scratch.freeLeft > 0
+                                ? 'Free card ready'
+                                : d.scratch.adLeft > 0
+                                    ? 'Watch video'
+                                    : 'Come back tomorrow',
+                        gradient: const LinearGradient(colors: [Color(0xFFEC4899), Color(0xFF8B5CF6)]),
+                        onTap: () => openScratchCard(context),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FeatureTile(
+                        icon: Icons.quiz_rounded,
+                        title: 'Daily Quiz',
+                        subtitle: !d.quiz.enabled
+                            ? 'Closed now'
+                            : d.quiz.done
+                                ? 'Done: +${fmtInt(d.quiz.coinsEarned)} coins'
+                                : 'Win up to ${fmtInt(d.quiz.maxCoins)} coins',
+                        gradient: const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF2563EB)]),
+                        onTap: () => openQuiz(context),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FeatureTile(
+                        icon: Icons.emoji_events_rounded,
+                        title: 'Leaderboard',
+                        subtitle: s.leaderboardEnabled ? 'Weekly contest' : 'Closed now',
+                        gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFD97706)]),
+                        onTap: () => openLeaderboard(context),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 14),
                 const CheckinCard(),
                 const SizedBox(height: 18),
@@ -141,6 +189,19 @@ class HomeScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Open the Quiz screen; refresh data on return
+void openQuiz(BuildContext context) {
+  Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const QuizScreen()))
+      .then((_) => DashboardStore.I.refresh());
+}
+
+/// Open the Leaderboard screen
+void openLeaderboard(BuildContext context) {
+  Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => const LeaderboardScreen()));
 }
 
 /// Open the Spin screen; refresh data on return
@@ -480,6 +541,14 @@ class TxnTile extends StatelessWidget {
       case 'withdraw_release':
       case 'withdraw_paid':
         return Icons.account_balance_wallet_rounded;
+      case 'mystery':
+        return Icons.card_giftcard_rounded;
+      case 'bonus':
+        return Icons.redeem_rounded;
+      case 'scratch':
+        return Icons.style_rounded;
+      case 'quiz':
+        return Icons.quiz_rounded;
       case 'admin_adjust':
         return Icons.admin_panel_settings_rounded;
       default:
