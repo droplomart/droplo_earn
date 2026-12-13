@@ -758,6 +758,54 @@ class AuthResult {
 // API client
 // =====================================================================
 
+
+class NotificationItem {
+  NotificationItem({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.type,
+    required this.createdAt,
+    required this.isRead,
+  });
+
+  final int id;
+  final String title;
+  final String body;
+  final String type;
+  final String createdAt;
+  final bool isRead;
+
+  factory NotificationItem.fromJson(Map<String, dynamic> j) => NotificationItem(
+        id: _int(j['id']),
+        title: _str(j['title']),
+        body: _str(j['body']),
+        type: _str(j['type'], 'info'),
+        createdAt: _str(j['created_at']),
+        isRead: _bool(j['is_read']),
+      );
+
+  NotificationItem copyWith({bool? isRead}) => NotificationItem(
+        id: id,
+        title: title,
+        body: body,
+        type: type,
+        createdAt: createdAt,
+        isRead: isRead ?? this.isRead,
+      );
+}
+
+class NotificationsPage {
+  NotificationsPage(this.items, this.unread);
+  final List<NotificationItem> items;
+  final int unread;
+
+  factory NotificationsPage.fromJson(Map<String, dynamic> j) => NotificationsPage(
+        [for (final e in _list(j['notifications'])) NotificationItem.fromJson(_map(e))],
+        _int(j['unread']),
+      );
+}
+
 class Api {
   Api._();
   static final Api I = Api._();
@@ -765,6 +813,7 @@ class Api {
   static const _kToken = 'auth_token';
   static const _kDevice = 'device_id';
   static const _kOnboarded = 'onboarded';
+  static const _kFcmToken = 'fcm_token';
 
   static const _uuid = Uuid();
 
@@ -930,6 +979,15 @@ class Api {
   /// Tries to revoke the token on the server; logs out on the phone either way
   Future<void> logout() async {
     try {
+      final fcm = _prefs.getString(_kFcmToken);
+      if (_token != null && fcm != null && fcm.isNotEmpty) {
+        await _request('POST', 'register_fcm_token.php',
+            body: {'token': fcm, 'action': 'unregister'});
+      }
+    } catch (_) {
+      // Ignore: token row is reassigned on next login anyway.
+    }
+    try {
       if (_token != null) {
         await _request('POST', 'logout.php', body: const {});
       }
@@ -1008,6 +1066,31 @@ class Api {
   Future<BonusResult> freeBonus(String requestKey) async =>
       BonusResult.fromJson(
           await _request('POST', 'free_bonus.php', body: {'request_key': requestKey}));
+
+
+  // -------------------------------------------------------------------
+  // Notifications
+  // -------------------------------------------------------------------
+
+  Future<NotificationsPage> notifications() async =>
+      NotificationsPage.fromJson(await _request('GET', 'notifications.php'));
+
+  /// Returns the remaining unread count.
+  Future<int> markNotificationRead(int id) async {
+    final d = await _request('POST', 'notifications.php', body: {'id': id});
+    return _int(d['unread']);
+  }
+
+  Future<int> markAllNotificationsRead() async {
+    final d = await _request('POST', 'notifications.php', body: {'all': true});
+    return _int(d['unread']);
+  }
+
+  Future<void> registerFcmToken(String token) async {
+    await _prefs.setString(_kFcmToken, token);
+    await _request('POST', 'register_fcm_token.php',
+        body: {'token': token, 'platform': 'android'});
+  }
 
   // -------------------------------------------------------------------
   // Money

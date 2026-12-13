@@ -8,7 +8,9 @@ import 'config.dart';
 import 'screens/earn.dart';
 import 'screens/home.dart';
 import 'screens/invite.dart';
+import 'push.dart';
 import 'screens/login.dart';
+import 'screens/notifications.dart';
 import 'screens/profile.dart';
 import 'screens/register.dart';
 import 'screens/wallet.dart';
@@ -29,6 +31,9 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   await Api.I.init();
+  // Push init is guarded inside Push: missing Firebase config or
+  // Play services (emulator) must never block or crash launch.
+  await Push.I.init();
   runApp(const DroploEarnApp());
 }
 
@@ -44,11 +49,45 @@ class _DroploEarnAppState extends State<DroploEarnApp> {
   void initState() {
     super.initState();
     Api.I.loggedIn.addListener(_onAuthChanged);
+    Push.I.onOpenNotifications = _openNotifications;
+    Push.I.foreground.addListener(_onForegroundPush);
+  }
+
+  void _openNotifications() {
+    if (!Api.I.hasToken) return;
+    navigatorKey.currentState?.push(
+      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+    );
+  }
+
+  void _onForegroundPush() {
+    final msg = Push.I.foreground.value;
+    final ctx = navigatorKey.currentContext;
+    if (msg == null || ctx == null) return;
+    ScaffoldMessenger.of(ctx)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(msg.body.isEmpty ? msg.title : '${msg.title}\n${msg.body}',
+            style: const TextStyle(color: AppColors.text)),
+        backgroundColor: AppColors.surface2,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: const BorderSide(color: AppColors.cyan),
+        ),
+        action: SnackBarAction(
+          label: 'View',
+          textColor: AppColors.cyan,
+          onPressed: _openNotifications,
+        ),
+      ));
   }
 
   @override
   void dispose() {
     Api.I.loggedIn.removeListener(_onAuthChanged);
+    Push.I.foreground.removeListener(_onForegroundPush);
     super.dispose();
   }
 
@@ -342,6 +381,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     DashboardStore.I.refresh();
+    // Permission prompt + token registration only after login.
+    Push.I.syncAfterLogin();
   }
 
   @override
@@ -354,7 +395,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   /// Refresh data after a link task or when returning from another app
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) DashboardStore.I.refreshIfStale(const Duration(seconds: 5));
+    if (state == AppLifecycleState.resumed) {
+      DashboardStore.I.refreshIfStale(const Duration(seconds: 5));
+      Push.I.refreshUnread();
+    }
   }
 
   void _openTab(int i) {
