@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:android_id/android_id.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -814,6 +816,7 @@ class Api {
   static const _kDevice = 'device_id';
   static const _kOnboarded = 'onboarded';
   static const _kFcmToken = 'fcm_token';
+  static const _kUserId = 'user_id';
 
   static const _uuid = Uuid();
 
@@ -822,12 +825,15 @@ class Api {
 
   String? _token;
   late String _deviceId;
+  String? _fingerprint; // sha256 of Android ID, survives reinstall
+  int? _userId;
 
   /// Login state. When false, main.dart sends the user to the login screen.
   final ValueNotifier<bool> loggedIn = ValueNotifier<bool>(false);
 
   bool get hasToken => _token != null;
   String get deviceId => _deviceId;
+  int? get userId => _userId;
   bool get onboarded => _prefs.getBool(_kOnboarded) ?? false;
   Future<void> setOnboarded() => _prefs.setBool(_kOnboarded, true);
 
@@ -846,7 +852,29 @@ class Api {
       await _prefs.setString(_kDevice, _deviceId);
     }
 
+    _userId = _prefs.getInt(_kUserId);
+
+    // Stable device fingerprint (guarded: failure = old UUID only).
+    try {
+      final androidId = await const AndroidId().getId()
+          .timeout(const Duration(seconds: 3));
+      if (androidId != null && androidId.isNotEmpty) {
+        _fingerprint =
+            sha256.convert(utf8.encode('droplo-earn:$androidId')).toString();
+      }
+    } catch (_) {
+      _fingerprint = null;
+    }
+
     loggedIn.value = _token != null;
+  }
+
+  Future<void> _saveUserId(dynamic id) async {
+    final v = _int(id);
+    if (v > 0) {
+      _userId = v;
+      await _prefs.setInt(_kUserId, v);
+    }
   }
 
   /// A fresh key for each new money/spin request.
@@ -956,8 +984,10 @@ class Api {
       if (email != null && email.isNotEmpty) 'email': email,
       if (referCode != null && referCode.isNotEmpty) 'refer_code': referCode,
       'device_id': _deviceId,
+      if (_fingerprint != null) 'device_fingerprint': _fingerprint,
     });
     await _saveToken(_str(d['token']));
+    await _saveUserId(_map(d['user'])['id']);
     return AuthResult(
       User.fromJson(_map(d['user'])),
       Wallet.fromJson(_map(d['wallet'])),
@@ -971,8 +1001,10 @@ class Api {
       'phone': phone,
       'password': password,
       'device_id': _deviceId,
+      if (_fingerprint != null) 'device_fingerprint': _fingerprint,
     });
     await _saveToken(_str(d['token']));
+    await _saveUserId(_map(d['user'])['id']);
     return AuthResult(User.fromJson(_map(d['user'])), Wallet.fromJson(_map(d['wallet'])), _str(d['message']));
   }
 
@@ -1008,7 +1040,23 @@ class Api {
     return url;
   }
 
-  Future<Dashboard> dashboard() async => Dashboard.fromJson(await _request('GET', 'dashboard.php'));
+  Future<Dashboard> dashboard() async {
+    final d = Dashboard.fromJson(await _request('GET', 'dashboard.php'));
+    await _saveUserId(d.user.id);
+    return d;
+  }
+
+  /// Retry while the server waits for Google SSV callback (409 ssv_pending).
+  Future<T> _withSsvRetry<T>(Future<T> Function() call) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await call();
+      } on ApiException catch (e) {
+        if (e.code != 'ssv_pending' || attempt >= 5) rethrow;
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+    }
+  }
 
   Future<WalletPage> wallet({int page = 1, String? type}) async {
     final d = await _request('GET', 'wallet.php', query: {
@@ -1031,18 +1079,24 @@ class Api {
 
   /// After the rewarded video reward: credit the spin prize again (once).
   /// Returns the full server response (coins_earned, doubled_total, coins, message).
-  Future<Map<String, dynamic>> spinDouble(int spinId) =>
-      _request('POST', 'spin_double.php', body: {'spin_id': spinId});
+  Future<Map<String, dynamic>> spinDouble(int spinId) => _withSsvRetry(
+      () => _request('POST', 'spin_double.php', body: {'spin_id': spinId}));
 
   /// Open a Mystery Box. viaAd=true only after the rewarded video reward.
-  Future<MysteryResult> mysteryBox({required bool viaAd, required String requestKey}) async =>
-      MysteryResult.fromJson(await _request('POST', 'mystery_box.php',
-          body: {'request_key': requestKey, 'via_ad': viaAd}));
+  Future<MysteryResult> mysteryBox({required bool viaAd, required String requestKey}) async {
+    Future<MysteryResult> call() async => MysteryResult.fromJson(
+        await _request('POST', 'mystery_box.php',
+            body: {'request_key': requestKey, 'via_ad': viaAd}));
+    return viaAd ? _withSsvRetry(call) : call();
+  }
 
   /// Scratch a card. viaAd=true only after the rewarded video reward.
-  Future<ScratchResult> scratchCard({required bool viaAd, required String requestKey}) async =>
-      ScratchResult.fromJson(await _request('POST', 'scratch_card.php',
-          body: {'request_key': requestKey, 'via_ad': viaAd}));
+  Future<ScratchResult> scratchCard({required bool viaAd, required String requestKey}) async {
+    Future<ScratchResult> call() async => ScratchResult.fromJson(
+        await _request('POST', 'scratch_card.php',
+            body: {'request_key': requestKey, 'via_ad': viaAd}));
+    return viaAd ? _withSsvRetry(call) : call();
+  }
 
   /// Today quiz state + questions (answers are checked on the server).
   Future<QuizState> quizState() async =>
