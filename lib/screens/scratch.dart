@@ -59,6 +59,16 @@ class _ScratchSheetState extends State<_ScratchSheet> {
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
+          // AdMob SSV: server verifies this user really watched the video
+          try {
+            final uid = Api.I.userId;
+            if (uid != null) {
+              ad
+                  .setServerSideOptions(ServerSideVerificationOptions(
+                      userId: '$uid', customData: '$uid'))
+                  .then((_) {}, onError: (_) {});
+            }
+          } catch (_) {}
           _adLoading = false;
           _ad = ad;
         },
