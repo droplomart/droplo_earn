@@ -110,10 +110,15 @@ class _EarnScreenState extends State<EarnScreen> {
                 _SpinCard(spin: d.spin),
                 const SizedBox(height: 12),
 
-                const _SurveyCard(),
-                const SizedBox(height: 12),
-                const _SurveyCard(network:'adswedmedia', title:'Offers & surveys', subtitle:'Complete offers and surveys to earn more coins', icon:Icons.local_offer_rounded),
-                const SizedBox(height: 20),
+                // Offerwall cards come from server (dashboard.offerwalls):
+                // enabling a network on server shows it here, no app rebuild.
+                if (d.offerwalls.isEmpty) const _SurveyCard(),
+                for (final ow in d.offerwalls) ...[
+                  _SurveyCard(network: ow.slug, title: ow.title, subtitle: ow.subtitle,
+                      icon: ow.slug == 'theoremreach' ? Icons.poll_rounded : Icons.local_offer_rounded),
+                  const SizedBox(height: 12),
+                ],
+                const SizedBox(height: 8),
 
                 Row(
                   children: [
