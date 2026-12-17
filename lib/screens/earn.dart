@@ -111,6 +111,8 @@ class _EarnScreenState extends State<EarnScreen> {
                 const SizedBox(height: 12),
 
                 const _SurveyCard(),
+                const SizedBox(height: 12),
+                const _SurveyCard(network:'adswedmedia', title:'Offers & surveys', subtitle:'Complete offers and surveys to earn more coins', icon:Icons.local_offer_rounded),
                 const SizedBox(height: 20),
 
                 Row(
@@ -248,7 +250,8 @@ class _SpinCard extends StatelessWidget {
 
 /// TheoremReach survey offerwall card
 class _SurveyCard extends StatefulWidget {
-  const _SurveyCard();
+  const _SurveyCard({this.network='theoremreach', this.title='Earn with surveys', this.subtitle='Finish a short survey and coins land in your wallet', this.icon=Icons.poll_rounded});
+  final String network; final String title; final String subtitle; final IconData icon;
 
   @override
   State<_SurveyCard> createState() => _SurveyCardState();
@@ -261,7 +264,7 @@ class _SurveyCardState extends State<_SurveyCard> {
     if (_loading) return;
     setState(() => _loading = true);
     try {
-      final url = await Api.I.offerwallLink('theoremreach');
+      final url = await Api.I.offerwallLink(widget.network);
       final uri = Uri.tryParse(url);
       var opened = false;
       if (uri != null) {
@@ -301,18 +304,18 @@ class _SurveyCardState extends State<_SurveyCard> {
               gradient: AppColors.primary,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Icon(Icons.poll_rounded, color: Colors.white, size: 28),
+            child: Icon(widget.icon, color: Colors.white, size: 28),
           ),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Earn with surveys',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text)),
-                SizedBox(height: 2),
-                Text('Finish a short survey and coins land in your wallet',
-                    style: TextStyle(color: AppColors.muted, fontSize: 13)),
+                Text(widget.title,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text)),
+                const SizedBox(height: 2),
+                Text(widget.subtitle,
+                    style: const TextStyle(color: AppColors.muted, fontSize: 13)),
               ],
             ),
           ),
