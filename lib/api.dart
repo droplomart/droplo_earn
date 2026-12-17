@@ -652,6 +652,16 @@ class LeaderboardData {
 }
 
 
+class OfferwallInfo {
+  OfferwallInfo({required this.slug, required this.title, required this.subtitle});
+  final String slug; final String title; final String subtitle;
+  factory OfferwallInfo.fromJson(Map<String, dynamic> j) => OfferwallInfo(
+    slug: _str(j['slug']),
+    title: _str(j['title']).isEmpty ? 'Offers & surveys' : _str(j['title']),
+    subtitle: _str(j['subtitle']).isEmpty ? 'Complete offers to earn coins' : _str(j['subtitle']),
+  );
+}
+
 class Dashboard {
   Dashboard({
     required this.user,
@@ -670,6 +680,7 @@ class Dashboard {
     required this.scratch,
     required this.quiz,
     required this.serverDate,
+    this.offerwalls = const [],
   });
 
   final User user;
@@ -688,6 +699,7 @@ class Dashboard {
   final ScratchInfo scratch;
   final QuizInfo quiz;
   final String serverDate;
+  final List<OfferwallInfo> offerwalls;
 
   factory Dashboard.fromJson(Map<String, dynamic> j) {
     final ref = _map(j['referral']);
@@ -713,6 +725,7 @@ class Dashboard {
       scratch: scratch is Map ? ScratchInfo.fromJson(_map(scratch)) : ScratchInfo.disabled(),
       quiz: quiz is Map ? QuizInfo.fromJson(_map(quiz)) : QuizInfo.disabled(),
       serverDate: _str(j['server_date']),
+      offerwalls: _list(j['offerwalls']).map((e) => OfferwallInfo.fromJson(_map(e))).where((o) => o.slug.isNotEmpty).toList(),
     );
   }
 }
